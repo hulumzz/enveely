@@ -40,6 +40,7 @@ export function setupRoutes() {
   registerRoute('/terms', () => renderInfoPage('terms'));
   registerRoute('/admin/payments', () => renderAdminPayments());
   registerRoute('/admin', () => renderAdminDashboard());
+  registerRoute('/admin/pricing', () => renderAdminDashboard('pricing'));
   registerRoute('/admin/analytics', () => renderAdminDashboard('analytics'));
   registerRoute('/admin/reviews', () => renderAdminDashboard('reviews'));
   registerRoute('/invite/:id', (params, query) => renderPublicInvitation(params, query));

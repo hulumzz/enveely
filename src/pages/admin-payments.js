@@ -1,12 +1,12 @@
 import {renderPage} from '../ui/app-shell.js';
-import {requireAuthenticated} from '../services/access.js';
+import {requireAdmin} from '../services/access.js';
 import {getAuthToken} from '../services/auth.js';
 import {formatRupiah} from '../data/plans.js';
 import {paymentStatusLabel} from '../services/payment-store.js';
 import {esc} from '../core/format.js';
 import {icon} from '../core/icons.js';
 import {toast,openModal} from '../ui/overlays.js';
-export function renderAdminPayments(){return requireAuthenticated(()=>workspace(),'/admin/payments'+location.search);}
+export function renderAdminPayments(){return requireAdmin(()=>workspace(),'/admin/payments'+location.search);}
 function workspace(){renderPage(`<section class="admin-payments admin-workspace"><div class="container"><header class="admin-page-head"><div><h1>Pembayaran</h1><p>Cocokkan bukti dengan transaksi merchant, lalu setujui aktivasi atau minta perbaikan.</p></div><button type="button" class="btn btn--ghost btn--sm" data-reload>${icon('refresh',{size:16})} Segarkan</button></header><div class="admin-payments__notice">${icon('shield',{size:22})}<p><strong>Periksa transaksi merchant sebelum menyetujui.</strong> Pembacaan AI membantu membaca bukti. Nominal dan referensi pembayaran tetap harus dicocokkan dengan transaksi yang benar-benar masuk.</p></div><div class="admin-payment-filters" role="group" aria-label="Filter pembayaran">${[['queue','Perlu tindakan'],['active','Disetujui'],['rejected','Ditolak'],['expired','Kedaluwarsa'],['all','Semua']].map(([id,name])=>`<button type="button" data-payment-filter="${id}" aria-pressed="${id==='queue'}" class="${id==='queue'?'is-active':''}">${name}</button>`).join('')}</div><div data-admin-orders class="admin-payments__list" aria-live="polite"></div><button type="button" data-more-orders class="btn btn--ghost btn--sm" hidden>Muat pembayaran berikutnya</button></div></section>`,root=>{const host=root.querySelector('[data-admin-orders]'),more=root.querySelector('[data-more-orders]'),urls=new Set();let cursor=null,status='queue',disposed=false,generation=0;
  const cleanupUrls=()=>{for(const url of urls)URL.revokeObjectURL(url);urls.clear();};
  const load=async append=>{const version=append?generation:++generation;if(!append){cleanupUrls();host.innerHTML='<div class="workspace-loading">Memuat pembayaran…</div>';cursor=null;more.hidden=true;}more.disabled=true;

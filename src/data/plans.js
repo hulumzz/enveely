@@ -84,21 +84,51 @@ export function getGalleryLimit(variantId) {
   return GALLERY_LIMITS[variantId] || 10;
 }
 
+let activeOverrides = {};
+
+export function applyPricingOverrides(overrides = {}) {
+  activeOverrides = { ...activeOverrides, ...overrides };
+}
+
+export function getActiveOverrides() {
+  return { ...activeOverrides };
+}
+
+let fetchPromise = null;
+export async function fetchActivePricing() {
+  if (typeof fetch !== 'function') return activeOverrides;
+  if (!fetchPromise) {
+    fetchPromise = fetch('/api/pricing')
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((data) => {
+        if (data.prices) applyPricingOverrides(data.prices);
+        return activeOverrides;
+      })
+      .catch(() => activeOverrides)
+      .finally(() => {
+        fetchPromise = null;
+      });
+  }
+  return fetchPromise;
+}
+
 export function getTemplatePlan(variantId) {
   const plan = templatePlans[variantId];
   if (!plan) return null;
+  const currentPrice = variantId in activeOverrides ? activeOverrides[variantId] : plan.price;
   return {
     variantId,
     ...plan,
-    paid: plan.price > 0,
-    durationMonths: plan.price > 0 ? 3 : 0,
+    price: currentPrice,
+    paid: currentPrice > 0,
+    durationMonths: currentPrice > 0 ? 3 : 0,
   };
 }
 
 export function getFamilyPriceRange(templateId) {
   const prices = Object.entries(templatePlans)
     .filter(([variantId]) => variantId.startsWith(`${templateId}-`))
-    .map(([, plan]) => plan.price);
+    .map(([variantId, plan]) => (variantId in activeOverrides ? activeOverrides[variantId] : plan.price));
   if (!prices.length) return null;
   return { min: Math.min(...prices), max: Math.max(...prices) };
 }
@@ -137,3 +167,4 @@ export function planDurationLabel(plan) {
 export function validDesign(design) {
   return Boolean(design && templatePlans[design.variantId] && design.variantId.startsWith(`${design.templateId}-`));
 }
+

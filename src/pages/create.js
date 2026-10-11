@@ -51,6 +51,8 @@ function renderCreateWorkspace(query = new URLSearchParams()) {
     </section>
     `,
     (root) => {
+      hydrateInvitationFrames(root);
+
       // Design selection
       root.querySelectorAll('[data-pick-template]').forEach((el) => {
         el.addEventListener('click', () => {

@@ -1,13 +1,24 @@
 import { renderPage } from '../ui/app-shell.js';
-import { loginWithEmail, registerWithEmail, loginWithGoogle, sendPasswordReset } from '../services/auth.js';
+import { loginWithEmail, registerWithEmail, loginWithGoogle, sendPasswordReset, getCurrentUser } from '../services/auth.js';
 import { isFirebaseConfigured } from '../services/firebase.js';
 import { icon } from '../core/icons.js';
 import { navigate } from '../router.js';
-import { resolveSafeNext } from '../services/access.js';
+import { resolveSafeNext, checkAdminStatus } from '../services/access.js';
 
 export function renderLogin(_params, query = new URLSearchParams()) {
   const mode = query.get('mode') === 'register' ? 'register' : 'login';
   const next = resolveSafeNext(query);
+
+  getCurrentUser().then(async (user) => {
+    if (user && location.pathname === '/login') {
+      const isAdmin = await checkAdminStatus();
+      if (isAdmin) {
+        navigate(next.startsWith('/admin') ? next : '/admin', { replace: true });
+      } else {
+        navigate(next.startsWith('/admin') ? '/dashboard' : next, { replace: true });
+      }
+    }
+  });
 
   renderPage(
     `
@@ -86,9 +97,20 @@ export function renderLogin(_params, query = new URLSearchParams()) {
         if (label) submitBtn.textContent = label;
       };
 
-      const handleResult = (res) => {
+      const handleResult = async (res) => {
         if (res.ok) {
-          navigate(next);
+          setLoading(true, 'Menyiapkan ruang kerja…');
+          let isAdmin = false;
+          try {
+            isAdmin = await checkAdminStatus(true);
+          } catch {
+            /* ignore */
+          }
+          if (isAdmin) {
+            navigate(next.startsWith('/admin') ? next : '/admin', { replace: true });
+          } else {
+            navigate(next.startsWith('/admin') ? '/dashboard' : next, { replace: true });
+          }
           return;
         }
         if (res.reason === 'unconfigured') {
@@ -113,15 +135,14 @@ export function renderLogin(_params, query = new URLSearchParams()) {
         const res = mode === 'register'
           ? await registerWithEmail(data.email, data.password, data.name)
           : await loginWithEmail(data.email, data.password);
-        handleResult(res);
+        await handleResult(res);
       });
 
       googleBtn.addEventListener('click', async () => {
         errorEl.textContent = '';
         setLoading(true, 'Membuka Google...');
         const res = await loginWithGoogle();
-        handleResult(res);
-        setLoading(false, mode === 'register' ? 'Buat Akun' : 'Masuk');
+        await handleResult(res);
       });
 
       root.querySelector('[data-forgot]')?.addEventListener('click', async () => {

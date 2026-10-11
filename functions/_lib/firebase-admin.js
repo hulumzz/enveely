@@ -17,11 +17,19 @@ export async function requireFirebaseUser(request, env) {
 }
 
 export function isPaymentAdmin(user, env) {
+  let customAdmin = false;
+  try {
+    const claims = JSON.parse(user?.customAttributes || '{}');
+    customAdmin = claims.admin === true || claims.role === 'admin';
+  } catch {
+    /* ignore */
+  }
   const allowList = String(env.ADMIN_EMAILS || '')
     .split(',')
     .map((email) => email.trim().toLowerCase())
     .filter(Boolean);
-  return Boolean(user?.emailVerified && user?.email && allowList.includes(String(user.email).toLowerCase()));
+  const emailAllowed = Boolean(user?.email && allowList.includes(String(user.email).toLowerCase()));
+  return Boolean(user?.emailVerified && (customAdmin || emailAllowed));
 }
 
 export async function getOwnedInvitation(request, env, invitationId, user) {

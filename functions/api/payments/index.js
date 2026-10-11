@@ -1,6 +1,6 @@
 import {requireFirebaseUser,json,getOwnedInvitation} from '../../_lib/firebase-admin.js';
 import {publicPaymentOrder} from '../../_lib/payment-order.js';
-import {calculatePackage,validDesign,UNIQUE_CODES} from '../../../src/data/plans.js';
+import {calculatePackage,validDesign,UNIQUE_CODES,applyPricingOverrides} from '../../../src/data/plans.js';
 import {consumeQuota} from '../../_lib/request-limit.js';
 export async function onRequestGet(context) {
  try {
@@ -17,15 +17,19 @@ export async function onRequestPost(context) {
   const user=await requireFirebaseUser(context.request,context.env);
   if(!user)return json({message:'Silakan masuk kembali.'},401);
   if(!user.emailVerified)return json({message:'Verifikasi email sebelum melakukan pembayaran.'},403);
-  const {invitationId,durationMonths=3}=await context.request.json();
+  const {invitationId,durationMonths=3,renew=false}=await context.request.json();
   if(!/^[A-Za-z0-9_-]{8,80}$/.test(invitationId||''))return json({message:'ID tidak valid.'},400);
   const fields=await getOwnedInvitation(context.request,context.env,invitationId,user);
   if(!fields)return json({message:'Undangan ini bukan milik akun Anda.'},403);
   const design=fields.design?.mapValue?.fields;
   const variantId=design?.variantId?.stringValue, templateId=design?.templateId?.stringValue;
+  const db=context.env.PAYMENTS_DB;
+  if(db) {
+    const overrideRow = await db.prepare('SELECT price FROM template_pricing WHERE variant_id=?').bind(variantId).first().catch(()=>null);
+    if(overrideRow) applyPricingOverrides({ [variantId]: Number(overrideRow.price) });
+  }
   const pkg=calculatePackage(variantId,durationMonths);
   if(!pkg?.paid || !validDesign({templateId,variantId}))return json({message:'Paket desain tidak valid.'},400);
-  const db=context.env.PAYMENTS_DB;
   const open=await db.prepare("SELECT * FROM payment_orders WHERE uid=? AND invitation_id=? AND status IN ('draft','pending_review','ai_match','activation_pending') LIMIT 1").bind(user.localId,invitationId).first();
   if(open) {
    if(open.variant_id!==variantId)return json({message:'Selesaikan pesanan desain sebelumnya sebelum membuat pesanan baru.'},409);
@@ -33,7 +37,7 @@ export async function onRequestPost(context) {
    return json({order:publicPaymentOrder(await db.prepare('SELECT * FROM payment_orders WHERE id=?').bind(open.id).first())});
   }
   const active=await db.prepare("SELECT * FROM payment_orders WHERE uid=? AND invitation_id=? AND variant_id=? AND status='active' AND expires_at>? ORDER BY expires_at DESC LIMIT 1").bind(user.localId,invitationId,variantId,new Date().toISOString()).first();
-  if(active)return json({order:publicPaymentOrder(active)});
+  if(active && !renew)return json({order:publicPaymentOrder(active)});
   if(!await consumeQuota(context.env,user.localId,'checkout',20,86400))return json({message:'Batas pesanan harian tercapai.'},429);
   const id=`pay_${crypto.randomUUID().replace(/-/g,'')}`, now=new Date().toISOString();
   const uniqueCode=UNIQUE_CODES[crypto.getRandomValues(new Uint32Array(1))[0]%UNIQUE_CODES.length];

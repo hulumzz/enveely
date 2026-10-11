@@ -124,6 +124,38 @@ async function renderCheckoutWorkspace(invitationId) {
         toast(error.message || 'Bukti belum dapat dikirim. Draft tetap tersimpan.', { type: 'error' });
       }
     });
+
+    root.querySelector('[data-copy-amount]')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const amount = btn?.dataset?.copyAmount;
+      if (!amount) return;
+      try {
+        await navigator.clipboard.writeText(amount);
+        toast(`Nominal Rp${Number(amount).toLocaleString('id-ID')} disalin ke clipboard!`, { type: 'success' });
+      } catch {
+        toast(`Nominal: Rp${Number(amount).toLocaleString('id-ID')}`, { type: 'info' });
+      }
+    });
+
+    root.querySelector('[data-check-order-status]')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      if (btn) btn.disabled = true;
+      try {
+        const updated = await refreshPaymentOrder(order.id);
+        if (updated) {
+          order = updated;
+          toast('Status pembayaran diperbarui.', { type: 'info' });
+          paint();
+        } else {
+          toast('Belum ada pembaruan status.', { type: 'info' });
+        }
+      } catch (err) {
+        toast(err.message || 'Gagal memeriksa status.', { type: 'error' });
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
     return()=>{disposed=true;if(proofUrl)URL.revokeObjectURL(proofUrl);};
   };
 
@@ -205,7 +237,10 @@ function paymentPanel(order, submitted) {
         <h2>${order.status==='active' ? 'Undangan sudah aktif.' : order.status==='activation_pending' ? 'Aktivasi sedang diselesaikan.' : 'Bukti pembayaran sudah kami terima.'}</h2>
         <p>AI membantu membaca nominal dan detail transaksi. Aktivasi akhir tetap melalui review agar pembayaran kalian tidak salah cocok.</p>
         ${order.verification?.summary ? `<div class="ai-review"><strong>Hasil pemeriksaan awal</strong><p>${escapeHtml(order.verification.summary)}</p></div>` : ''}
-        <div class="checkout-success__actions"><a href="/dashboard/payments" data-link class="btn btn--primary btn--lg">Pantau di Dashboard</a></div>
+        <div class="checkout-success__actions" style="display: flex; gap: 12px; flex-wrap: wrap;">
+          <button type="button" class="btn btn--ghost btn--lg" data-check-order-status>${icon('refresh',{size: 16})} Periksa Status</button>
+          <a href="/dashboard/payments" data-link class="btn btn--primary btn--lg">Pantau di Dashboard</a>
+        </div>
       </article>`;
   }
   const configured = Boolean(configuredStaticQris());
@@ -219,6 +254,11 @@ function paymentPanel(order, submitted) {
           <div class="qris-card__brand"><strong>QRIS</strong><span>NMID & merchant mengikuti QRIS terdaftar</span></div>
           <div class="qris-card__canvas" data-qris aria-label="QRIS pembayaran"></div>
           <p>Bayar tepat <strong>${formatRupiah(order.total)}</strong></p>
+          <div style="margin: 8px 0 10px;">
+            <button type="button" class="btn btn--ghost btn--sm" data-copy-amount="${order.total}" style="display: inline-flex; align-items: center; gap: 6px;">
+              ${icon('copy', {size: 14})} Salin Nominal Tepat
+            </button>
+          </div>
           <small>Order ${order.id}</small>
         </div>` : `
         <div class="checkout-config-notice"><strong>Pembayaran sedang disiapkan.</strong><p>Draft checkout tetap tersimpan. Silakan hubungi kami sebelum melakukan pembayaran.</p></div>`}

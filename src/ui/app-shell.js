@@ -9,7 +9,7 @@ import {openModal,toast} from './overlays.js';
 import {navigate} from '../router.js';
 let shellRoot,shellUser=null,adminUid='',isAdmin=false,pageDispose;
 const accountNav=[['/dashboard','Beranda','home'],['/dashboard/templates','Koleksi desain','layers'],['/dashboard/invitations','Undangan saya','mail'],['/dashboard/guests','Tamu & ucapan','users'],['/dashboard/payments','Pembayaran','wallet'],['/dashboard/profile','Profil & akun','user']];
-const adminNav=[['/admin','Ringkasan','home'],['/admin/payments','Pembayaran','wallet'],['/admin/analytics','Analitik','chart'],['/admin/reviews','Ulasan pengguna','chat']];
+const adminNav=[['/admin','Ringkasan','home'],['/admin/payments','Pembayaran','wallet'],['/admin/pricing','Atur harga','wallet'],['/admin/analytics','Analitik','chart'],['/admin/reviews','Ulasan pengguna','chat']];
 function navMarkup(items){return items.map(([href,label,name])=>`<a href="${href}" data-link>${icon(name,{size:20})}<span>${label}</span></a>`).join('');}
 
 export function mountAppShell(root) {
@@ -27,7 +27,6 @@ export function mountAppShell(root) {
   <aside class="workspace-sidebar" id="workspace-navigation" aria-label="Navigasi akun" inert>
    <a href="/dashboard" data-link class="workspace-brand">enveely<span>.</span></a>
    <nav data-workspace-nav aria-label="Menu akun">${navMarkup(accountNav)}</nav>
-   <a href="/admin" data-link class="workspace-admin" data-admin-link hidden>${icon('shield',{size:18})}<span>Dashboard admin</span></a>
    <div class="workspace-assistance"><strong>Perlu dibantu?</strong><p>Konsultasikan desain atau pesan terima jadi.</p><a href="${supportUrl()}" target="_blank" rel="noopener noreferrer" data-support>${icon('whatsapp',{size:18})} Chat tim Enveely</a></div>
    <a class="workspace-user" href="/dashboard/profile" data-link><span class="workspace-avatar" data-user-initial>E</span><span><strong data-user-name>Akun Enveely</strong><small data-user-email></small></span></a>
    <button type="button" class="workspace-logout" data-shell-logout>${icon('logout',{size:18})} Keluar</button><small class="workspace-signature">by Nalaro Digital</small>
@@ -63,7 +62,7 @@ function reflectShell(){
  if(nav.dataset.mode!==(admin?'admin':'account')){nav.innerHTML=navMarkup(items)+(admin?'<a href="/dashboard" data-link>'+icon('arrowLeft',{size:20})+'<span>Kembali ke akun</span></a>':'');nav.dataset.mode=admin?'admin':'account';}
  let title=items.find(([href])=>href===path)?.[1] || (path.startsWith('/builder/')?'Editor undangan':path.startsWith('/checkout/')?'Aktivasi undangan':path.startsWith('/templates')?'Koleksi desain':path==='/create'?'Undangan baru':'Beranda');
  nav.querySelectorAll('a').forEach(a=>{const active=a.getAttribute('href')===path || (a.getAttribute('href')==='/dashboard/templates' && path.startsWith('/templates'));a.classList.toggle('is-active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
- shellRoot.querySelector('[data-workspace-title]').textContent=title;shellRoot.querySelector('[data-admin-link]').hidden=!isAdmin || admin;
+ shellRoot.querySelector('[data-workspace-title]').textContent=title;const adminLink=shellRoot.querySelector('[data-admin-link]');if(adminLink)adminLink.hidden=!isAdmin || admin;
  shellRoot.querySelectorAll('[data-auth]').forEach(el=>{el.hidden=el.dataset.auth!==(shellUser?'in':'out');el.style.display=el.hidden?'none':'';});
  const name=shellUser?.displayName || 'Akun Enveely';shellRoot.querySelector('[data-user-name]').textContent=name;shellRoot.querySelector('[data-user-email]').textContent=shellUser?.email || '';shellRoot.querySelectorAll('[data-user-initial]').forEach(el=>el.textContent=name.charAt(0).toUpperCase());
 }
