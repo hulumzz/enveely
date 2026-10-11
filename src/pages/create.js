@@ -139,7 +139,7 @@ function designPicker() {
           <div class="pick-card__frame-stack">
             <span class="pick-card__frame pick-card__frame--back"></span>
             <span class="pick-card__frame pick-card__frame--mid"></span>
-            <span class="pick-card__frame pick-card__frame--front">${invitationFrame({ templateId: tpl.id, frame: familyFrameForPicker(tpl.id) })}</span>
+            <span class="pick-card__frame pick-card__frame--front">${invitationFrame({ templateId: tpl.id, variantId: variants[0]?.id || '', frame: familyFrameForPicker(tpl.id) })}</span>
           </div>
           <span class="pick-card__badge" style="--badge-bg:${familyBadgeBg(tpl.id)};--badge-fg:${familyBadgeFg(tpl.id)}">${tpl.moodLabel}</span>
         </div>

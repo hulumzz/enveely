@@ -1,7 +1,9 @@
 import {isInvitationLive} from '../src/core/invitation-status.js';
 import assert from 'node:assert/strict';
 import { frameGeometry, frameInvitation, invitationFrame } from '../src/ui/invitation-frame.js';
-import { templateVariants } from '../src/data/variants.js';
+import { getVariantsFor, templateVariants } from '../src/data/variants.js';
+import { templateFamilies } from '../src/data/templates.js';
+import { validDesign } from '../src/data/plans.js';
 import { renderInvitation } from '../src/engine/renderer.js';
 import { wirePreviewCarousel } from '../src/ui/preview-carousel.js';
 import { startCountdowns } from '../src/engine/interactions.js';
@@ -17,6 +19,15 @@ for (const variant of templateVariants) for (const section of ['cover','couple',
   assert.ok(!html.includes('data-inv-nav'));
 }
 assert.ok(invitationFrame({templateId:'amora',section:'couple'}).includes('data-preview-section="couple"'));
+for (const family of templateFamilies) {
+  const defaultVariant = getVariantsFor(family.id)[0]?.id;
+  assert.ok(defaultVariant, `${family.id} must have a preview variant`);
+  assert.ok(invitationFrame({templateId:family.id}).includes(`data-variant="${defaultVariant}"`), `${family.id} card resolves its variant`);
+  const preview = frameInvitation(family.id, '');
+  assert.equal(validDesign(preview.design), true, `${family.id} preview is a valid published design`);
+  assert.ok(!renderInvitation(preview).includes('Desain undangan tidak valid.'), `${family.id} cover has no validation error`);
+}
+
 for (const width of [240,288,358,430]) for (const contentHeight of [760,1050,1600]) {
   const height = width * 680 / 430;
   const fit = frameGeometry(width,height,contentHeight);

@@ -1,13 +1,21 @@
 // A thumbnail renders one real section on a 430px canvas, never the full page.
 import { sampleInvitation } from '../data/sample-invitation.js';
+import { getVariantsFor } from '../data/variants.js';
 import { renderInvitation } from '../engine/renderer.js';
 import {loadDesignAssets} from '../services/design-assets.js';
 import { esc } from '../core/format.js';
 const DESIGN_W = 430;
 const sessions = new WeakMap();
 
+// Cover previews must always resolve to a published, catalogued variant.
+function previewVariantFor(templateId, variantId) {
+  const variants = getVariantsFor(templateId);
+  return variants.find(variant => variant.id === variantId)?.id || variants[0]?.id || '';
+}
+
 export function invitationFrame({ templateId, variantId = '', frame = 'arch', rotate = 0, section = 'cover',fit='contain',invitationId='' }) {
-  return `<div class="inv-frame inv-frame--${esc(frame)}" data-inv-frame data-template="${esc(templateId)}" data-variant="${esc(variantId)}" data-preview-invitation="${esc(invitationId)}" data-preview-section="${esc(section)}" data-preview-fit="${fit==='cover'?'cover':'contain'}" style="--frame-rotate:${Number(rotate) || 0}deg" aria-hidden="true" inert><div class="inv-frame__skeleton"></div></div>`;
+  const selectedVariant = previewVariantFor(templateId, variantId);
+  return `<div class="inv-frame inv-frame--${esc(frame)}" data-inv-frame data-template="${esc(templateId)}" data-variant="${esc(selectedVariant)}" data-preview-invitation="${esc(invitationId)}" data-preview-section="${esc(section)}" data-preview-fit="${fit==='cover'?'cover':'contain'}" style="--frame-rotate:${Number(rotate) || 0}deg" aria-hidden="true" inert><div class="inv-frame__skeleton"></div></div>`;
 }
 
 export function frameGeometry(width, height, contentHeight,fit='contain') {
@@ -17,7 +25,7 @@ export function frameGeometry(width, height, contentHeight,fit='contain') {
 }
 
 export function frameInvitation(templateId, variantId, section = 'cover') {
-  const invitation = sampleInvitation(templateId, variantId);
+  const invitation = sampleInvitation(templateId, previewVariantFor(templateId, variantId));
   invitation._lite = true;
   invitation.sections = [{ id: section, enabled: true }];
   return invitation;

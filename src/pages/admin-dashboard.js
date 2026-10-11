@@ -59,7 +59,7 @@ function workspace(section){
         }
       }catch(error){
         if(!disposed && sequence===loadSequence && host.isConnected){
-          host.innerHTML=`<div class="admin-data-error">${icon('shield',{size:30})}<h2>Data belum tersedia</h2><p>${esc(error.message || 'Periksa koneksi dan akses admin.')}</p><a href="/dashboard" data-link class="btn btn--ghost btn--sm">Kembali ke akun</a></div>`;
+          host.innerHTML=`<div class="admin-data-error">${icon('shield',{size:30})}<h2>Data belum tersedia</h2><p>${esc(error.message || 'Periksa koneksi dan akses admin.')}</p><p>Gunakan tombol Segarkan di atas untuk mencoba lagi.</p></div>`;
         }
       }
     };

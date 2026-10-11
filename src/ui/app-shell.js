@@ -59,10 +59,17 @@ function reflectShell(){
  document.body.classList.toggle('is-workspace',workspace);document.body.classList.toggle('is-editor',workspace && path.startsWith('/builder/') && !path.endsWith('/preview'));document.body.classList.toggle('is-invitation',invitation);document.body.classList.toggle('is-login',path==='/login');
  const sidebar=shellRoot.querySelector('.workspace-sidebar');sidebar.inert=!workspace || (matchMedia('(max-width: 900px)').matches && !document.body.classList.contains('workspace-nav-open'));
  const admin=path.startsWith('/admin'),items=admin?adminNav:accountNav,nav=shellRoot.querySelector('[data-workspace-nav]');
- if(nav.dataset.mode!==(admin?'admin':'account')){nav.innerHTML=navMarkup(items)+(admin?'<a href="/dashboard" data-link>'+icon('arrowLeft',{size:20})+'<span>Kembali ke akun</span></a>':'');nav.dataset.mode=admin?'admin':'account';}
+ const navMode=admin?'admin':isAdmin?'account-admin':'account';
+ if(nav.dataset.mode!==navMode){
+  nav.innerHTML=navMarkup(items)+(!admin && isAdmin?`<a href="/admin" data-link data-admin-link>${icon('shield',{size:20})}<span>Panel admin</span></a>`:'');
+  nav.dataset.mode=navMode;
+ }
  let title=items.find(([href])=>href===path)?.[1] || (path.startsWith('/builder/')?'Editor undangan':path.startsWith('/checkout/')?'Aktivasi undangan':path.startsWith('/templates')?'Koleksi desain':path==='/create'?'Undangan baru':'Beranda');
  nav.querySelectorAll('a').forEach(a=>{const active=a.getAttribute('href')===path || (a.getAttribute('href')==='/dashboard/templates' && path.startsWith('/templates'));a.classList.toggle('is-active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
- shellRoot.querySelector('[data-workspace-title]').textContent=title;const adminLink=shellRoot.querySelector('[data-admin-link]');if(adminLink)adminLink.hidden=!isAdmin || admin;
+ shellRoot.querySelector('[data-workspace-title]').textContent=title;
+ shellRoot.querySelector('.workspace-brand').setAttribute('href',admin?'/admin':'/dashboard');
+ shellRoot.querySelector('.workspace-user').setAttribute('href',admin?'/admin':'/dashboard/profile');
+ shellRoot.querySelectorAll('.workspace-view-site, .workspace-topbar .workspace-avatar').forEach(link=>{link.hidden=admin;link.style.display=admin?'none':'';});
  shellRoot.querySelectorAll('[data-auth]').forEach(el=>{el.hidden=el.dataset.auth!==(shellUser?'in':'out');el.style.display=el.hidden?'none':'';});
  const name=shellUser?.displayName || 'Akun Enveely';shellRoot.querySelector('[data-user-name]').textContent=name;shellRoot.querySelector('[data-user-email]').textContent=shellUser?.email || '';shellRoot.querySelectorAll('[data-user-initial]').forEach(el=>el.textContent=name.charAt(0).toUpperCase());
 }
