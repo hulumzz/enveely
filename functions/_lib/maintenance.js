@@ -13,13 +13,19 @@ export async function maintenance(env) {
   const legacy=await env.INVITATION_MEDIA.list({limit:5,include:['customMetadata'],cursor:inventory?.value || undefined});
   for(const object of legacy.objects){const metadata=object.customMetadata||{};if(metadata.uid && metadata.invitationId)await db.prepare('INSERT OR IGNORE INTO media_assets(key,uid,invitation_id,bytes,created_at) VALUES(?,?,?,?,?)').bind(object.key,metadata.uid,metadata.invitationId,object.size,object.uploaded.toISOString()).run();}
   await db.prepare("INSERT INTO maintenance_state(name,value) VALUES('media-cursor',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value").bind(legacy.truncated?legacy.cursor:'').run();
-  const assets=await db.prepare('SELECT * FROM media_assets WHERE created_at<? ORDER BY created_at LIMIT 3').bind(new Date(now-7*86400000).toISOString()).all();
+
+  const gcCursorRow=await db.prepare("SELECT value FROM maintenance_state WHERE name='media-gc-cursor'").first();
+  const lastKey=gcCursorRow?.value || '';
+  const assets=await db.prepare("SELECT * FROM media_assets WHERE created_at<? AND key>? ORDER BY key ASC LIMIT 5").bind(new Date(now-7*86400000).toISOString(),lastKey).all();
   for(const asset of assets.results) {
    const document=await adminDocument(env,`invitations/${asset.invitation_id}`);
    if(document?.fields?.status?.stringValue==='deleting') {await deleteInvitation(env,asset.invitation_id,asset.uid);continue;}
    if(JSON.stringify(document?.fields || {}).includes(`/media/${asset.key}`))continue;
    await env.INVITATION_MEDIA.delete(asset.key);await db.prepare('DELETE FROM media_assets WHERE key=?').bind(asset.key).run();mediaRemoved++;
   }
+  const nextGcCursor=assets.results.length ? assets.results.at(-1).key : '';
+  await db.prepare("INSERT INTO maintenance_state(name,value) VALUES('media-gc-cursor',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value").bind(nextGcCursor).run();
+
   const proofs=await db.prepare("SELECT id,proof_key FROM payment_orders WHERE proof_key<>'' AND status IN ('active','rejected','refunded') AND updated_at<? LIMIT 3").bind(new Date(now-180*86400000).toISOString()).all();
   for(const proof of proofs.results) {await env.PAYMENT_PROOFS.delete(proof.proof_key);await db.prepare("UPDATE payment_orders SET proof_key='' WHERE id=? AND proof_key=?").bind(proof.id,proof.proof_key).run();proofsRemoved++;}
   await db.prepare('DELETE FROM request_limits WHERE window_start<?').bind(Math.floor(now/1000)-7*86400).run();

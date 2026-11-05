@@ -14,11 +14,22 @@ import { esc, invT } from '../core/format.js';
 import { stopAllVideos } from '../engine/media.js';
 
 export async function renderPublicInvitation({ id }, query = new URLSearchParams()) {
-  // Resolve: cloud published first; local draft fallback (owner preview /
-  // local-only mode when Firebase is not configured yet).
+  // Resolve: initial injected payload first (instant render without Firestore roundtrip);
+  // fallback to Firestore cloud published.
   let invitation;
-  try { invitation = await getPublishedInvitation(id); }
-  catch { return renderInviteNotFound(); }
+  const initialEl = typeof document !== 'undefined' ? document.getElementById('__ENVEELY_INVITATION__') : null;
+  if (initialEl) {
+    try {
+      const parsed = JSON.parse(initialEl.textContent || '{}');
+      if (parsed?.id === id && parsed?.status === 'published') {
+        invitation = parsed;
+      }
+    } catch {}
+  }
+  if (!invitation) {
+    try { invitation = await getPublishedInvitation(id); }
+    catch { return renderInviteNotFound(); }
+  }
   if (!invitation || invitation.status !== 'published') return renderInviteNotFound();
 
   await loadDesignAssets(invitation.design.templateId);

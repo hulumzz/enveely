@@ -817,7 +817,7 @@ h1, h2, h3 {
 }
 
 @media (min-width: 901px) {
-  .navbar__toggle { display: none; }
+  .navbar__toggle { display: none !important; }
 }
 
 /* ---------- Reduced motion ---------- */

@@ -156,7 +156,7 @@ export function formatRupiah(value) {
     style: 'currency',
     currency: 'IDR',
     maximumFractionDigits: 0,
-  }).format(Number(value) || 0);
+  }).format(Number(value) || 0).replace(/^Rp[\s\u00A0]*/, 'Rp');
 }
 
 export function planDurationLabel(plan) {
@@ -167,4 +167,3 @@ export function planDurationLabel(plan) {
 export function validDesign(design) {
   return Boolean(design && templatePlans[design.variantId] && design.variantId.startsWith(`${design.templateId}-`));
 }
-

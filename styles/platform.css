@@ -911,8 +911,8 @@ input,select,textarea {
 
 .support-float {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  right: 28px;
+  bottom: 20px;
   z-index: 42;
   display: flex;
   align-items: center;
@@ -936,13 +936,13 @@ input,select,textarea {
 }
 
 .support-float strong {
-  font-size: .76rem;
+  font-size: .8125rem;
   font-weight: 550;
 }
 
 .support-float small {
-  font-size: .65rem;
-  color: #c9dce8;
+  font-size: .8125rem;
+  color: #d8e7f1;
   margin-top: 3px;
 }
 
@@ -2695,4 +2695,9 @@ input,select,textarea {
   .is-workspace .builder__props textarea,
   .is-workspace .builder__props select,
   .auth-form input { font-size: 16px; }
+}
+
+
+@media (min-width: 901px) {
+  .site-header .navbar__toggle { display: none !important; }
 }

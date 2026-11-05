@@ -18,7 +18,15 @@ export async function deleteInvitation(env,id,uid) {
   }
  }
  const assets=await env.PAYMENTS_DB.prepare('SELECT key FROM media_assets WHERE invitation_id=? AND uid=?').bind(id,uid).all();
- if(assets.results.length){await env.INVITATION_MEDIA.delete(assets.results.map(asset=>asset.key));await env.PAYMENTS_DB.prepare('DELETE FROM media_assets WHERE invitation_id=? AND uid=?').bind(id,uid).run();}
+ if(assets.results.length){
+  await env.INVITATION_MEDIA.delete(assets.results.map(asset=>asset.key));
+  await env.PAYMENTS_DB.prepare('DELETE FROM media_assets WHERE invitation_id=? AND uid=?').bind(id,uid).run();
+  if(typeof caches !== 'undefined' && caches.default?.delete) {
+   for(const asset of assets.results) {
+    caches.default.delete(`/media/${asset.key}`).catch(()=>{});
+   }
+  }
+ }
  const job=await env.PAYMENTS_DB.prepare('SELECT r2_cursor FROM deletion_jobs WHERE id=?').bind(id).first();
  const page=await env.INVITATION_MEDIA.list({limit:1000,include:['customMetadata'],cursor:job?.r2_cursor || undefined});
  const legacy=page.objects.filter(object=>object.customMetadata?.uid===uid && object.customMetadata.invitationId===id).map(object=>object.key);

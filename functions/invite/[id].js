@@ -1,3 +1,5 @@
+import {decodeFields} from '../_lib/firebase-admin.js';
+
 const notFound=()=>new Response('Undangan tidak ditemukan atau masa tayangnya sudah berakhir.',{status:404,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'}});
 export async function onRequestGet(context) {
   const id=String(context.params.id || '');
@@ -17,6 +19,11 @@ export async function onRequestGet(context) {
     let image=content.coverImage?.stringValue || '/og-image.png';
     image=new URL(image,context.request.url).href;
     if(!image.startsWith('https://'))image=new URL('/og-image.png',context.request.url).href;
+
+    const invitationData = decodeFields(fields);
+    invitationData.id = id;
+    const serializedData = JSON.stringify(invitationData).replace(/</g, '\\u003c');
+
     const html=await context.env.ASSETS.fetch(new Request(new URL('/index.html',context.request.url)));
     const transformed=new HTMLRewriter()
       .on('title',{element(el){el.setInnerContent(title);}})
@@ -25,8 +32,10 @@ export async function onRequestGet(context) {
       .on('meta[name="description"]',{element(el){el.setAttribute('content',description);}})
       .on('meta[property="og:image"]',{element(el){el.setAttribute('content',image);}})
       .on('meta[property="og:url"]',{element(el){el.setAttribute('content',url.href);}})
+      .on('head',{element(el){el.append(`<script id="__ENVEELY_INVITATION__" type="application/json">${serializedData}</script>`,{html:true});}})
       .transform(html);
-    const headers=new Headers(transformed.headers);headers.set('cache-control','no-store');
+    const headers=new Headers(transformed.headers);
+    headers.set('cache-control','public, max-age=60, s-maxage=300, stale-while-revalidate=600');
     return new Response(transformed.body,{headers});
   }catch{return new Response('Undangan belum dapat dimuat. Silakan coba kembali.',{status:503,headers:{'cache-control':'no-store'}});}
 }

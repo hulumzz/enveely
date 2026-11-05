@@ -9,8 +9,8 @@
   --surface-soft: #EEF3F5;
   --border: #DCE5EB;
   --text: #233C4D;
-  --text-soft: #536977;
-  --muted: #718592;
+  --text-soft: #3D5768;
+  --muted: #50697A;
 
   /* Accent — Warm terracotta/gold */
   --accent: #294D65;
@@ -40,8 +40,8 @@
   --fs-h3: 1.4rem;
   --fs-body-l: 1.125rem;
   --fs-body: 1rem;
-  --fs-body-s: 0.875rem;
-  --fs-caption: 0.75rem;
+  --fs-body-s: 0.9375rem;
+  --fs-caption: 0.8125rem;
 
   /* Spacing (4px base) */
   --sp-1: 4px;

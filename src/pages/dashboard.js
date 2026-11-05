@@ -3,7 +3,6 @@ import { renderPage,showAnalyticsSettings } from '../ui/app-shell.js';
 import {icon} from '../core/icons.js';
 import {supportUrl} from '../core/brand.js';
 import {invitationFrame,hydrateInvitationFrames} from '../ui/invitation-frame.js';
-import {wireReviewForm,reviewFormMarkup} from '../ui/customer-review.js';
 import { listDrafts, deleteDraft, saveDraft } from '../services/draft-store.js';
 import { requireAuthenticated } from '../services/access.js';
 import { listPaymentOrders, getOrderForInvitation, paymentStatusLabel } from '../services/payment-store.js';
@@ -47,7 +46,6 @@ function renderDashboardWorkspace(user, section) {
   `, (root) => {
     wireDashboard(root,user,section);
     hydrateInvitationFrames(root,drafts);
-    if(section==='profile')wireReviewForm(root,user);
     if (section === 'guests') hydrateGuestResponses(root,drafts);
     if (cloudHydrated !== user.uid) {
       cloudHydrated = user.uid;
@@ -144,7 +142,7 @@ function profileView(user) {
         <article class="profile-card profile-card--identity"><div class="profile-avatar">${escapeHtml(firstName(user.displayName || user.email).charAt(0).toUpperCase())}</div><h3>${escapeHtml(user.displayName || 'Pengguna Enveely')}</h3><p>${escapeHtml(user.email)}</p><span>${user.emailVerified ? 'Email terverifikasi' : 'Email belum terverifikasi'}</span>${user.emailVerified ? '' : '<button type="button" class="btn btn--ghost btn--sm" data-verify-email>Kirim verifikasi email</button>'}</article>
         <form class="profile-card" data-profile-form><label><span>Nama tampilan</span><input name="displayName" value="${escapeHtml(user.displayName || '')}" required maxlength="80"/></label><label><span>Email login</span><input value="${escapeHtml(user.email || '')}" readonly/></label><button type="submit" class="btn btn--primary">Simpan nama</button><button type="button" class="btn btn--ghost" data-reset-password>Kirim tautan reset password</button></form>
         <article class="profile-card profile-card--security"><h3>Sesi dan akses</h3><p class="profile-copy">Keluar jika menggunakan perangkat bersama. Draft yang sudah tersinkron tetap terhubung ke akun kalian.</p><div class="profile-security-row"><span class="profile-security-row__state">Sesi aktif</span><button type="button" class="profile-logout" data-logout>${icon('logout',{size:16})} Keluar dari akun</button></div></article>
-      </div><article class="profile-preferences"><div><h3>Preferensi analitik</h3><p>Statistik penggunaan bersifat opsional dan tidak memuat isi undanganmu.</p></div><button type="button" class="btn btn--ghost btn--sm" data-profile-analytics>Atur preferensi</button></article>${reviewFormMarkup()}
+      </div><article class="profile-preferences"><div><h3>Preferensi analitik</h3><p>Statistik penggunaan bersifat opsional dan tidak memuat isi undanganmu.</p></div><button type="button" class="btn btn--ghost btn--sm" data-profile-analytics>Atur preferensi</button></article>
     </section>`;
 }
 
