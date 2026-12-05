@@ -1,3 +1,4 @@
+import {applySeo} from './_lib/seo.js';
 const CSP=[
  "default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'self'", "form-action 'self'",
  "script-src 'self' https://challenges.cloudflare.com https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com",
@@ -13,5 +14,5 @@ export async function onRequest(context) {
  response.headers.set('content-security-policy',CSP);
  response.headers.set('x-content-type-options','nosniff');response.headers.set('referrer-policy','strict-origin-when-cross-origin');response.headers.set('x-frame-options','SAMEORIGIN');response.headers.set('permissions-policy','camera=(), microphone=(), geolocation=()');response.headers.set('cross-origin-opener-policy','same-origin-allow-popups');
  if(new URL(context.request.url).pathname.startsWith('/api/'))response.headers.set('cache-control','no-store');
- return response;
+ return applySeo(context.request,response);
 }
