@@ -12,7 +12,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "preview:pages": "wrangler pages dev dist",
-    "test": "node tests/atelier.test.mjs && node tests/preview-layout.test.mjs && node tests/payment-functions.test.mjs && node tests/guest-functions.test.mjs && node tests/admin-insights.test.mjs",
+    "test": "node tests/seo.test.mjs && node tests/atelier.test.mjs && node tests/preview-layout.test.mjs && node tests/payment-functions.test.mjs && node tests/guest-functions.test.mjs && node tests/admin-insights.test.mjs",
     "test:rules": "node scripts/test-rules.mjs",
     "deploy:pages": "node scripts/deploy-pages.mjs",
     "prebuild": "node scripts/build-policy.mjs && node scripts/build-sitemap.mjs",
