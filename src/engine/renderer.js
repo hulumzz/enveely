@@ -71,7 +71,7 @@ export function renderInvitation(invitation) {
 
   const body = order.map((id) => {
     const html = SECTION_RENDERERS[id](ctx);
-    const decoration = design.templateId === 'amora' ? amoraDecoration(id)
+    const decoration = design.templateId === 'amora' ? amoraDecoration(id, content.storyBackgroundImage)
       : design.templateId === 'nusantara' ? nusantaraDecoration(id)
       : design.templateId === 'lumiere' ? lumiereDecoration(id)
       : design.templateId === 'elysian' ? elysianDecoration(id)

@@ -372,8 +372,9 @@ export function renderStory(ctx) {
   const items = c.story || [];
   if (!items.length) return '';
   const div = dividerOrnament(design.ornamentSet);
+  const backdrop = design.templateId === 'amora' && c.storyBackgroundImage;
   return `
-  <section class="sec sec--story" data-section="story" data-layout="${esc(design.layouts.story)}">
+  <section class="sec sec--story${backdrop ? ' sec--story-with-photo' : ''}" data-section="story" data-layout="${esc(design.layouts.story)}">
     <header class="sec-head"><h2>${esc(invT(ctx.locale, 'storyTitle'))}</h2></header>
     <ol class="story__list">
       ${items.map((s) => `

@@ -193,6 +193,63 @@
 
 /* Stories read as an illustrated journal, gallery as a composed photo spread. */
 .inv--amora .sec--story { background: color-mix(in srgb, var(--inv-bg) 90%, var(--inv-accent)); }
+/* Amora's paper and botanicals change position with each section. */
+.inv--amora .sec { isolation: isolate; }
+.inv--amora .amora-scene__grain { opacity: .32; }
+.inv--amora .amora-scene:not(.amora-scene--immersive) {
+  background: radial-gradient(ellipse at var(--amora-light, 0% 100%),
+    color-mix(in srgb, var(--inv-accent) 12%, transparent), transparent 68%);
+}
+.inv--amora :is(.sec--parents, .sec--rsvp, .sec--gallery) { --amora-light: 100% 8%; }
+.inv--amora :is(.sec--story, .sec--gift, .sec--wishes) { --amora-light: 9% 1%; }
+.inv--amora :is(.sec--map, .sec--rsvp, .sec--wishes) .amora-scene:not(.amora-scene--immersive) {
+  background: radial-gradient(ellipse at var(--amora-light),
+    color-mix(in srgb, var(--inv-accent) 10%, transparent), transparent 47%);
+}
+.amora-scene__sprig {
+  position: absolute;
+  width: clamp(86px, 24cqi, 174px);
+  aspect-ratio: 2/3;
+  bottom: -54px; left: -21px;
+  opacity: .27;
+  transform-origin: 25% 88%;
+  background: url('/art/amora/botanical-corner.webp') center / contain no-repeat;
+}
+.inv--amora :is(.sec--parents, .sec--rsvp, .sec--gallery) .amora-scene__sprig {
+  inset: -42px -28px auto auto; rotate: 164deg;
+}
+.inv--amora :is(.sec--map, .sec--rsvp, .sec--wishes, .sec--info) .amora-scene__sprig {
+  opacity: .18;
+  width: clamp(80px, 18cqi, 135px);
+}
+.inv--amora .sec--quote .amora-scene__sprig { opacity: .25; }
+.inv--amora .sec--story .amora-scene__sprig { z-index: 1; opacity: .42; }
+.inv--v-amora-moonlit .amora-scene__sprig { filter: grayscale(.65); }
+.inv--v-amora-vintage-rose .amora-scene__sprig { filter: sepia(.22); }
+.inv--amora .sec--story-with-photo { background: var(--inv-bg); }
+.inv--amora .sec--story-with-photo > .amora-scene { z-index: 1; }
+.inv--amora .amora-story-photo {
+  position: absolute; inset: 0 0 auto; height: min(100%, 820px);
+  overflow: hidden; z-index: 0; pointer-events: none;
+  mask-image: linear-gradient(#000 0% 60%, transparent 100%);
+}
+.inv--amora .amora-story-photo img {
+  display: block;
+  width: 100%; height: 100%; object-fit: cover; object-position: 50% 43%;
+  filter: blur(11px); transform: scale(1.06);
+}
+.inv--amora .amora-story-photo::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--inv-bg) 68%, transparent),
+    color-mix(in srgb, var(--inv-bg) 63%, transparent) 38%,
+    var(--inv-bg) 100%);
+}
+.inv--amora .sec--story-with-photo > :is(.sec-head,.story__list,.sec-divider) { position: relative; z-index: 2; }
+.inv--amora .sec--story-with-photo .story__item {
+  background: color-mix(in srgb, var(--amora-paper) 90%, transparent);
+  padding: 14px 15px;
+}
 .inv--amora .story__list { max-width: 600px; gap: 30px; margin-top: 0; text-align: left; }
 .inv--amora .story__item { position: relative; display: grid; grid-template-columns: 1fr; gap: 14px; justify-items: stretch; border-left: 1px solid var(--amora-line); padding-left: 28px; }
 .inv--amora .story__item::before { content: ''; position: absolute; left: -4px; top: 6px; width: 7px; height: 7px; background: var(--inv-accent); rotate: 45deg; }
@@ -251,42 +308,82 @@
 .invite-gate--amora { display: block; padding: 0; overflow-y: auto; background: var(--canvas); justify-items: stretch; align-content: start; }
 .invite-gate--amora .inv { width: 100%; min-height: 100svh; }
 .invite-gate--amora .inv--amora .sec--cover { min-height: 100svh; padding-bottom: 50px; }
+/* Keep the cover opaque while the next section is positioned. From here on
+   the hand-off consists only of transforms and opacity, on a single clock. */
 .invite-body--amora[aria-hidden="true"] { visibility: hidden; }
-.invite-body--amora.is-amora-arriving[aria-hidden="true"] {
+.invite-body--amora.is-amora-staged[aria-hidden="true"] {
   visibility: visible; max-height: none; overflow: visible;
 }
 .public-invite .inv--amora .sec { scroll-margin-top: 8px; }
 .public-invite .inv--amora .sec--welcome { scroll-margin-top: 0; }
+.amora-scene__threshold { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .invite-gate--amora.is-leaving {
-    opacity: 1; transform: none; transition: opacity 450ms ease;
+    opacity: 1; transform: none; transition: none; pointer-events: auto;
+    touch-action: none; overscroll-behavior: contain;
   }
-  .invite-gate--amora.is-amora-crossing { opacity: 0; }
-  .invite-gate--amora.is-leaving .cover__body { animation: amora-letter-out 320ms ease both; }
-  .invite-gate--amora.is-leaving .amora-scene__garden {
-    animation: amora-camera-in 1050ms cubic-bezier(.18,.62,.25,1) both;
+  .invite-gate--amora.is-amora-travelling {
+    --amora-flight: 1460ms;
+    animation: amora-gate-recede var(--amora-flight) linear both;
   }
-  .invite-gate--amora.is-leaving .amora-flower--left {
-    animation: amora-branch-left 1000ms cubic-bezier(.2,.65,.28,1) both;
+  .invite-gate--amora.is-amora-travelling .cover__body {
+    animation: amora-page-lift var(--amora-flight) cubic-bezier(.22,.68,.28,1) both;
   }
-  .invite-gate--amora.is-leaving .amora-flower--right {
-    animation: amora-branch-right 1000ms cubic-bezier(.2,.65,.28,1) both;
+  .invite-gate--amora.is-amora-travelling .amora-scene__garden {
+    opacity: var(--amora-flight-ink, .88);
+    transform-origin: 51% 63%;
+    animation: amora-dolly var(--amora-flight) cubic-bezier(.36,.06,.27,1) both;
+  }
+  .invite-gate--amora.is-amora-travelling .inv--v-amora-moonlit { --amora-flight-ink: .43; }
+  .invite-gate--amora.is-amora-travelling .inv--v-amora-vintage-rose { --amora-flight-ink: .67; }
+  .invite-gate--amora.is-amora-travelling .amora-scene__garden,
+  .invite-gate--amora.is-amora-travelling .amora-flower { will-change: transform, opacity; }
+  .invite-gate--amora.is-amora-travelling .amora-flower--left {
+    animation: amora-near-left var(--amora-flight) cubic-bezier(.32,.08,.26,1) both;
+  }
+  .invite-gate--amora.is-amora-travelling .amora-flower--right {
+    animation: amora-near-right var(--amora-flight) cubic-bezier(.32,.08,.26,1) both;
+  }
+  .invite-gate--amora.is-amora-travelling .amora-scene__threshold {
+    display: block;
+    position: absolute;
+    inset: 12% auto auto 50%;
+    width: min(65%, 390px);
+    height: 79%;
+    translate: -50% 0;
+    border: 1px solid #fbf0d8ac;
+    border-radius: 52% 52% 3px 3px / 29% 29% 3px 3px;
+    box-shadow: 0 0 0 6px #c7b38b35, inset 0 0 0 4px #f7ead92c;
+    transform-origin: 50% 61%;
+    animation: amora-through-arch var(--amora-flight) cubic-bezier(.28,.03,.26,1) both;
+    pointer-events: none;
   }
   .invite-body--amora.is-amora-arriving .sec--welcome > :is(.welcome__text, .welcome__host) {
-    animation: amora-greeting-in 640ms cubic-bezier(.2,.7,.2,1) 210ms both;
+    animation: amora-greeting-in 720ms cubic-bezier(.2,.7,.2,1) 950ms both;
   }
-  .invite-body--amora.is-amora-arriving .sec--welcome .welcome__host { animation-delay: 320ms; }
-  @keyframes amora-letter-out {
-    to { opacity: 0; transform: translateY(-12px) scale(.98); }
+  .invite-body--amora.is-amora-arriving .sec--welcome .welcome__host { animation-delay: 1060ms; }
+  @keyframes amora-gate-recede {
+    0%, 67% { opacity: 1; }
+    100% { opacity: 0; }
   }
-  @keyframes amora-camera-in {
-    from { transform: translateY(var(--amora-drift, 0px)) scale(1.06); }
-    to { transform: translateY(-17px) scale(1.26); }
+  @keyframes amora-page-lift {
+    0% { opacity: 1; transform: none; }
+    26%,100% { opacity: 0; transform: translateY(-22px) scale(1.035); }
   }
-  @keyframes amora-branch-left { to { transform: translate(-24%, 8%) rotate(-7deg); } }
-  @keyframes amora-branch-right { to { transform: translate(27%, -6%) rotate(8deg); } }
+  @keyframes amora-dolly {
+    from { transform: var(--amora-flight-from, scale(1.06)); opacity: var(--amora-flight-start, .58); }
+    42% { opacity: var(--amora-flight-ink, .88); }
+    to { transform: translate(-2%, -11%) scale(1.70); opacity: var(--amora-flight-ink, .88); }
+  }
+  @keyframes amora-near-left { to { transform: translate(-55%, 15%) scale(1.46) rotate(-10deg); } }
+  @keyframes amora-near-right { to { transform: translate(57%, -15%) scale(1.46) rotate(10deg); } }
+  @keyframes amora-through-arch {
+    0% { opacity: 0; scale: .82; }
+    25% { opacity: .75; }
+    85%,100% { opacity: 0; scale: 2.55; }
+  }
   @keyframes amora-greeting-in {
-    from { opacity: 0; transform: translateY(10px); }
+    from { opacity: 0; transform: translateY(9px); }
     to { opacity: 1; transform: translateY(0); }
   }
 }
@@ -363,10 +460,12 @@
   .inv--amora .amora-flower { animation: amora-sway 9s ease-in-out infinite alternate; animation-play-state: paused; }
   .inv--amora .sec--welcome .amora-flower--left { animation-name: amora-welcome-sway; animation-duration: 8s; }
   .inv--amora .sec--welcome .amora-flower--right { animation-name: amora-welcome-sway; animation-duration: 11s; animation-delay: -3s; }
+  .inv--amora .amora-scene__sprig { animation: amora-edge-breeze 10s ease-in-out -2s infinite alternate; animation-play-state: paused; }
+  .inv--amora :is(.sec--parents,.sec--rsvp,.sec--gallery,.sec--gift) .amora-scene__sprig { animation-duration: 13s; animation-delay: -5s; }
   .inv--amora .amora-scene__bird { animation: amora-bird 12s ease-in-out infinite alternate; animation-play-state: paused; }
   .inv--amora .amora-scene__petals i { animation: amora-petal calc(13s + var(--petal-i) * 2s) linear infinite; animation-delay: calc(var(--petal-i) * -4s); animation-play-state: paused; }
-  .inv--amora .is-in-view .amora-flower, .inv--amora .is-in-view .amora-scene__bird, .inv--amora .is-in-view .amora-scene__petals i { animation-play-state: running; }
-  .inv--amora.is-motion-paused .amora-flower, .inv--amora.is-motion-paused .amora-scene__bird, .inv--amora.is-motion-paused .amora-scene__petals i { animation-play-state: paused; }
+  .inv--amora .is-in-view .amora-flower, .inv--amora .is-in-view .amora-scene__sprig, .inv--amora .is-in-view .amora-scene__bird, .inv--amora .is-in-view .amora-scene__petals i { animation-play-state: running; }
+  .inv--amora.is-motion-paused .amora-flower, .inv--amora.is-motion-paused .amora-scene__sprig, .inv--amora.is-motion-paused .amora-scene__bird, .inv--amora.is-motion-paused .amora-scene__petals i { animation-play-state: paused; }
   .inv--amora .amora-scene__garden { transform: translateY(var(--amora-drift, 0px)) scale(1.06); }
   .inv--amora .motion-item { transition: opacity 850ms ease var(--motion-delay, 0ms), translate 850ms cubic-bezier(.2,.7,.2,1) var(--motion-delay, 0ms); }
   .inv--amora .motion-pending { opacity: 0; translate: 0 22px; clip-path: none; }
@@ -375,6 +474,10 @@
   @keyframes amora-welcome-sway {
     from { transform: rotate(-2deg) translateY(2px); }
     to { transform: rotate(3.5deg) translateY(-6px); }
+  }
+  @keyframes amora-edge-breeze {
+    from { transform: translate(-2px, 1px) rotate(-3deg); }
+    to { transform: translate(4px, -5px) rotate(4deg); }
   }
   @keyframes amora-bird { from { transform: translate(0, 0) rotate(-2deg); } to { transform: translate(-16px, -7px) rotate(2deg); } }
   @keyframes amora-petal { 0% { transform: translate(0, -20px) rotate(0); opacity: 0; } 15% { opacity: .25; } 80% { opacity: .2; } 100% { transform: translate(28px, 780px) rotate(280deg); opacity: 0; } }

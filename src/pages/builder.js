@@ -461,6 +461,12 @@ function storyProps(draft, state) {
   return panel(
     'Cerita',
     `
+    ${draft.design.templateId === 'amora' ? `
+      <div class="fld-ui fld-ui--sm">
+        <span>Foto latar Cerita (opsional)</span>
+        <p class="bprops__hint">Foto diburamkan di belakang tulisan. Foto tiap momen tetap terpisah.</p>
+        ${photoControl('storyBackgroundImage', draft.content.storyBackgroundImage || '')}
+      </div>` : ''}
     <div class="bstory">
       ${items.map((s, i) => `
         <div class="bstory__item" data-story-index="${i}">

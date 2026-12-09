@@ -101,7 +101,8 @@ export async function renderPublicInvitation({ id }, query = new URLSearchParams
           body.removeAttribute('aria-hidden');
           body.inert = false;
           if (!hasDesignGate) return;
-          if (!body.classList.contains('is-amora-arriving')) positionLanding();
+          if (!body.classList.contains('is-amora-staged')) positionLanding();
+          body.classList.remove('is-amora-staged');
           if (isAmora && landing) {
             landing.setAttribute('tabindex', '-1');
             landing.focus({ preventScroll: true });
@@ -109,18 +110,30 @@ export async function renderPublicInvitation({ id }, query = new URLSearchParams
         };
 
         if (isAmora && !reduceMotion) {
-          // The invitation beneath the gate is hidden until the cover's copy
-          // has cleared. Move to the welcome before revealing that layer.
-          const crossing = setTimeout(() => {
-            body.classList.add('is-amora-arriving');
-            positionLanding();
-            gate.classList.add('is-amora-crossing');
-          }, 550);
-          const end = setTimeout(finish, 1050);
-          document.addEventListener('env:navigate', () => {
-            clearTimeout(crossing);
-            clearTimeout(end);
-          }, { once: true });
+          // Pre-position the content while the camera layer is still opaque.
+          // Do not scroll, reflow, or swap scenes halfway through the animation.
+          body.classList.add('is-amora-staged');
+          positionLanding();
+          const garden = gate.querySelector('.amora-scene__garden');
+          if (garden) {
+            const style = getComputedStyle(garden);
+            gate.style.setProperty('--amora-flight-start', style.opacity);
+            gate.style.setProperty('--amora-flight-from', style.transform === 'none' ? 'scale(1.06)' : style.transform);
+          }
+          const cleanup = () => {
+            clearTimeout(fallback);
+            gate.removeEventListener('animationend', onEnd);
+            document.removeEventListener('env:navigate', cleanup);
+          };
+          const complete = () => { cleanup(); finish(); };
+          const onEnd = event => {
+            if (event.target === gate && event.animationName === 'amora-gate-recede') complete();
+          };
+          const fallback = setTimeout(complete, 1700);
+          gate.addEventListener('animationend', onEnd);
+          document.addEventListener('env:navigate', cleanup, { once: true });
+          gate.classList.add('is-amora-travelling');
+          body.classList.add('is-amora-arriving');
         } else {
           setTimeout(finish, reduceMotion ? 0 : isSerena ? 1400 : isMeadow ? 1250 : isBlocka ? 1100 : isMayura ? 1200 : isPusaka ? 1150 : isNusantara ? 900 : isLumiere ? 950 : isElysian ? 1000 : 650);
         }
