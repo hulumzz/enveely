@@ -410,7 +410,7 @@ export function renderMap(ctx) {
   const embedQuery = encodeURIComponent(query);
   // Lite mode (mini previews): skip the Google Maps iframe — a landing page
   // with many frames would otherwise load one Maps embed per frame.
-  const mapEmbed = ctx.liteMode
+  const mapEmbed = ctx.liteMode || ctx.editorMode
     ? ''
     : `
     <div class="map__frame">

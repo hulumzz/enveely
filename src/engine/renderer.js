@@ -62,6 +62,7 @@ export function renderInvitation(invitation) {
     draftMode: Boolean(invitation._draft),
     // Mini previews (landing frames) set _lite=true to skip heavy embeds.
     liteMode: Boolean(invitation._lite),
+    editorMode: Boolean(invitation._editor),
   };
 
   const order = (invitation.sections?.length
