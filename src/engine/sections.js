@@ -9,6 +9,7 @@ import { ornamentSvg, cornerOrnament, dividerOrnament } from '../data/ornaments.
 import { ceremonialSeal } from '../data/nusantara-art.js';
 import { coutureSeal } from '../data/elysian-art.js';
 import { royalCrown } from '../data/serena-art.js';
+import { icon } from '../core/icons.js';
 
 const AMP = '&amp;'; // renders as "&" between couple names
 
@@ -297,7 +298,7 @@ export function renderEvents(ctx) {
   <section class="sec sec--events" data-section="event" data-layout="${esc(design.layouts.events)}" id="event">
     <header class="sec-head">
       <h2>${esc(invT(ctx.locale, 'eventsTitle'))}</h2>
-      <p class="sec-sub">${esc(events.map((e) => e.title).join(' · '))}</p>
+      ${design.templateId === 'amora' ? '' : `<p class="sec-sub">${esc(events.map((e) => e.title).join(' · '))}</p>`}
     </header>
     <div class="events__list">
       ${events.map((ev) => eventCard(ev, ctx)).join('')}

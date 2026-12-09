@@ -102,7 +102,41 @@
 .inv-frame__content .inv--amora .sec--cover { --amora-cover-height: 680px; min-height: 680px; }
 
 /* Portraits alternate around the floral spine on a narrow canvas. */
-.inv--amora .sec--welcome { padding-block: 44px 48px; }
+.inv--amora .sec--welcome {
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: clamp(285px, 77cqi, 395px);
+  padding: 62px clamp(38px, 11cqi, 120px);
+}
+.inv--amora .sec--welcome .amora-scene__garden {
+  opacity: .33;
+  background-position: 50% 62%;
+  mask-image: linear-gradient(#000 0%, #000 24%, transparent 100%);
+}
+.inv--amora .sec--welcome .amora-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse 47% 65% at 50% 50%, var(--inv-bg) 12%, color-mix(in srgb, var(--inv-bg) 75%, transparent) 68%, transparent 100%);
+  pointer-events: none;
+}
+.inv--amora .sec--welcome .amora-flower {
+  z-index: 2;
+  width: clamp(124px, 35cqi, 236px);
+  opacity: .84;
+}
+.inv--amora .sec--welcome .amora-flower--left { left: clamp(-46px, -7cqi, -19px); bottom: -50px; }
+.inv--amora .sec--welcome .amora-flower--right { right: clamp(-67px, -10cqi, -32px); top: -58px; }
+.inv--amora .sec--welcome > :is(.welcome__text, .welcome__host) { position: relative; z-index: 2; }
+.inv--amora.inv--v-amora-moonlit .sec--welcome .amora-scene__garden { opacity: .17; }
+.inv--amora.inv--v-amora-moonlit .sec--welcome .amora-flower { opacity: .6; }
+.inv--amora.inv--v-amora-vintage-rose .sec--welcome .amora-flower { opacity: .72; }
+.inv--amora .sec--couple .amora-flower--left { left: -24%; bottom: 2%; opacity: .27; }
+.inv--amora .sec--events .amora-flower--left { left: -25%; bottom: 7%; opacity: .26; }
+.inv--amora .sec--events .amora-flower--right { right: -25%; opacity: .25; }
 .inv--amora .welcome__text { max-width: 32ch; font-size: clamp(1.25rem, 5.5cqi, 1.7rem); font-style: italic; line-height: 1.7; }
 .inv--amora .welcome__host { margin-top: 18px; font-size: .8rem; }
 .inv--amora .sec--welcome::after { content: ''; display: block; position: relative; z-index: 2; width: 56px; height: 1px; margin: 28px auto 0; background: var(--inv-accent); }
@@ -136,10 +170,19 @@
 .inv--amora .d-day { font-size: 2.8rem; line-height: 1.1; font-family: var(--inv-font-display); color: var(--inv-primary); }
 .inv--amora .d-monthyear { font-size: .58rem; letter-spacing: .03em; line-height: 1.65; }
 .inv--amora .event-card__info h3 { font-size: 1.65rem; font-style: italic; }
-.inv--amora .event-card__time { margin-top: 12px; font-size: .72rem; }
-.inv--amora .event-card__venue { margin-top: 16px; font-size: .83rem; line-height: 1.65; font-weight: 600; }
-.inv--amora .event-card__addr { margin-top: 5px; font-size: .73rem; line-height: 1.8; opacity: .85; }
-.inv--amora .event-card__link { display: inline-block; margin-top: 18px; font-size: .7rem; color: var(--inv-primary); }
+.inv--amora .event-card__time { margin-top: 10px; font-size: .875rem; font-weight: 650; }
+.inv--amora .event-card__venue { margin-top: 12px; font-size: .9rem; line-height: 1.5; font-weight: 650; overflow-wrap: anywhere; }
+.inv--amora .event-card__addr { margin-top: 5px; font-size: .8125rem; line-height: 1.65; color: var(--inv-text); overflow-wrap: anywhere; }
+.inv--amora .event-card__link {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 44px; margin-top: 10px; padding: 4px 9px; max-width: 100%;
+  border: 1px solid var(--amora-line); border-radius: 4px; font-size: .75rem;
+  color: var(--inv-text); text-decoration: none; line-height: 1.3; white-space: normal;
+}
+.inv--amora .event-card__link:hover { background: color-mix(in srgb, var(--inv-accent) 12%, transparent); }
+.inv--amora .event-card__link:focus-visible { outline: 2px solid var(--inv-primary); outline-offset: 2px; }
+.inv--amora .event-card:not(:has(.event-card__date)) { grid-template-columns: minmax(0, 1fr); }
+.inv--amora .event-card__info h3 { overflow-wrap: anywhere; }
 .inv--amora .sec--countdown { padding-top: 12px; }
 .inv--amora .countdown__title { font-style: italic; font-size: 1.65rem; margin-bottom: 22px; }
 .inv--amora .countdown__grid { max-width: 350px; gap: 0; border-block: 1px solid var(--amora-line); padding-block: 16px; margin: auto; }
@@ -161,7 +204,7 @@
 .inv--amora .gallery__item { aspect-ratio: 4 / 5; border-radius: 2px; border: 5px solid var(--amora-paper); outline: 1px solid var(--amora-line); box-shadow: 0 8px 18px #40372f0c; transform: none; }
 .inv--amora .gallery__item:first-child { grid-column: 1 / -1; grid-row: auto; aspect-ratio: 3 / 2; border-radius: 45% 45% 2px 2px; }
 .inv--amora .gallery__item img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.inv--amora .gallery__item:first-child img { object-position: 50% 22%; }
+.inv--amora .gallery__item:first-child img { object-position: 50% 52%; }
 .inv--amora .gallery__item:last-child:nth-child(even) { grid-column: 1 / -1; aspect-ratio: 2 / 1; }
 .inv--amora .map__venue { font-size: 1.6rem; font-style: italic; max-width: 600px; margin-inline: auto; }
 .inv--amora .map__addr { max-width: 50ch; margin: 10px auto 0; font-size: .78rem; }
@@ -208,8 +251,45 @@
 .invite-gate--amora { display: block; padding: 0; overflow-y: auto; background: var(--canvas); justify-items: stretch; align-content: start; }
 .invite-gate--amora .inv { width: 100%; min-height: 100svh; }
 .invite-gate--amora .inv--amora .sec--cover { min-height: 100svh; padding-bottom: 50px; }
-.invite-gate--amora.is-leaving { transform: translateY(-20px); }
-.public-invite .inv--amora .sec { scroll-margin-top: calc(var(--navbar-h) + 12px); }
+.invite-body--amora[aria-hidden="true"] { visibility: hidden; }
+.invite-body--amora.is-amora-arriving[aria-hidden="true"] {
+  visibility: visible; max-height: none; overflow: visible;
+}
+.public-invite .inv--amora .sec { scroll-margin-top: 8px; }
+.public-invite .inv--amora .sec--welcome { scroll-margin-top: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .invite-gate--amora.is-leaving {
+    opacity: 1; transform: none; transition: opacity 450ms ease;
+  }
+  .invite-gate--amora.is-amora-crossing { opacity: 0; }
+  .invite-gate--amora.is-leaving .cover__body { animation: amora-letter-out 320ms ease both; }
+  .invite-gate--amora.is-leaving .amora-scene__garden {
+    animation: amora-camera-in 1050ms cubic-bezier(.18,.62,.25,1) both;
+  }
+  .invite-gate--amora.is-leaving .amora-flower--left {
+    animation: amora-branch-left 1000ms cubic-bezier(.2,.65,.28,1) both;
+  }
+  .invite-gate--amora.is-leaving .amora-flower--right {
+    animation: amora-branch-right 1000ms cubic-bezier(.2,.65,.28,1) both;
+  }
+  .invite-body--amora.is-amora-arriving .sec--welcome > :is(.welcome__text, .welcome__host) {
+    animation: amora-greeting-in 640ms cubic-bezier(.2,.7,.2,1) 210ms both;
+  }
+  .invite-body--amora.is-amora-arriving .sec--welcome .welcome__host { animation-delay: 320ms; }
+  @keyframes amora-letter-out {
+    to { opacity: 0; transform: translateY(-12px) scale(.98); }
+  }
+  @keyframes amora-camera-in {
+    from { transform: translateY(var(--amora-drift, 0px)) scale(1.06); }
+    to { transform: translateY(-17px) scale(1.26); }
+  }
+  @keyframes amora-branch-left { to { transform: translate(-24%, 8%) rotate(-7deg); } }
+  @keyframes amora-branch-right { to { transform: translate(27%, -6%) rotate(8deg); } }
+  @keyframes amora-greeting-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
 
 /* Moonlit: circular moon portrait, silver botanicals and luminous dark paper. */
 .inv--amora.inv--v-amora-moonlit { --amora-paper: #2b2e3b; --amora-quote: #373140; --amora-quote-ink: #f8eee1; }
@@ -254,6 +334,7 @@
   .inv--amora .couple__grid { display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); align-items: center; gap: 36px; max-width: 760px; }
   .inv--amora .person, .inv--amora .person:nth-of-type(2) { display: flex; flex-direction: column; direction: ltr; text-align: center; }
   .inv--amora .events__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .inv--amora .events__list:has(> :only-child) { grid-template-columns: minmax(0, 560px); justify-content: center; }
   .inv--amora .event-card { padding: 32px 24px; }
   .inv--amora .gallery__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .inv--amora .gallery__item:first-child { grid-column: span 2; grid-row: span 2; aspect-ratio: auto; }
@@ -266,6 +347,7 @@
   .inv--amora .sec--cover { padding-inline: 24px; padding-top: 26px; }
   .inv--amora .cover__names { font-size: 2.15rem; }
   .inv--amora .person { gap: 15px; }
+  .inv--amora .sec--welcome { padding-inline: 42px; }
   .inv--amora .event-card { grid-template-columns: 56px minmax(0, 1fr); gap: 14px; padding: 26px 18px; }
   .inv--amora .event-card__date { padding-right: 10px; }
   .inv--amora .info__card { padding: 18px; gap: 12px; }
@@ -279,6 +361,8 @@
   .inv--amora .cover__date, .inv--amora .cover__guest { animation-delay: 340ms; }
   .inv--amora .btn-inv--open { animation-delay: 440ms; }
   .inv--amora .amora-flower { animation: amora-sway 9s ease-in-out infinite alternate; animation-play-state: paused; }
+  .inv--amora .sec--welcome .amora-flower--left { animation-name: amora-welcome-sway; animation-duration: 8s; }
+  .inv--amora .sec--welcome .amora-flower--right { animation-name: amora-welcome-sway; animation-duration: 11s; animation-delay: -3s; }
   .inv--amora .amora-scene__bird { animation: amora-bird 12s ease-in-out infinite alternate; animation-play-state: paused; }
   .inv--amora .amora-scene__petals i { animation: amora-petal calc(13s + var(--petal-i) * 2s) linear infinite; animation-delay: calc(var(--petal-i) * -4s); animation-play-state: paused; }
   .inv--amora .is-in-view .amora-flower, .inv--amora .is-in-view .amora-scene__bird, .inv--amora .is-in-view .amora-scene__petals i { animation-play-state: running; }
@@ -288,6 +372,10 @@
   .inv--amora .motion-pending { opacity: 0; translate: 0 22px; clip-path: none; }
   @keyframes amora-enter { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
   @keyframes amora-sway { from { transform: rotate(-1deg) translateY(0); } to { transform: rotate(2deg) translateY(-5px); } }
+  @keyframes amora-welcome-sway {
+    from { transform: rotate(-2deg) translateY(2px); }
+    to { transform: rotate(3.5deg) translateY(-6px); }
+  }
   @keyframes amora-bird { from { transform: translate(0, 0) rotate(-2deg); } to { transform: translate(-16px, -7px) rotate(2deg); } }
   @keyframes amora-petal { 0% { transform: translate(0, -20px) rotate(0); opacity: 0; } 15% { opacity: .25; } 80% { opacity: .2; } 100% { transform: translate(28px, 780px) rotate(280deg); opacity: 0; } }
 }

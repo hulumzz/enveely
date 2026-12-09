@@ -65,7 +65,7 @@ export async function renderPublicInvitation({ id }, query = new URLSearchParams
         <p class="invite-gate__date">${esc(shortDate(invitation.content?.weddingDate))}</p>
         <button type="button" class="btn-inv invite-gate__btn" data-open-invite>${esc(invT(invitation.locale || 'id', 'open'))}</button>`}
       </div>
-      <div class="invite-body ${isSerena ? 'invite-body--serena' : isPusaka ? 'invite-body--pusaka' : isMayura ? 'invite-body--mayura' : isBlocka ? 'invite-body--blocka' : isMeadow ? 'invite-body--meadow' : ''}" data-invite-body aria-hidden="true" inert></div>
+      <div class="invite-body ${isAmora ? 'invite-body--amora' : isSerena ? 'invite-body--serena' : isPusaka ? 'invite-body--pusaka' : isMayura ? 'invite-body--mayura' : isBlocka ? 'invite-body--blocka' : isMeadow ? 'invite-body--meadow' : ''}" data-invite-body aria-hidden="true" inert></div>
     </div>
     `,
     (rootEl) => {
@@ -89,16 +89,41 @@ export async function renderPublicInvitation({ id }, query = new URLSearchParams
         event.preventDefault();
         if (gate.classList.contains('is-leaving')) return;
         gate.classList.add('is-leaving');
-        setTimeout(() => {
+        const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const landing = body.querySelector('.sec--cover')?.nextElementSibling;
+        const positionLanding = () => {
+          body.querySelector('.inv')?.classList.add('is-opened');
+          landing?.scrollIntoView({ behavior: 'instant', block: 'start' });
+        };
+        const finish = () => {
           clearGateMotion?.();
           gate.remove();
           body.removeAttribute('aria-hidden');
           body.inert = false;
-          if (hasDesignGate) {
-            body.querySelector('.inv')?.classList.add('is-opened');
-            body.querySelector('.sec--cover')?.nextElementSibling?.scrollIntoView({ behavior: 'instant', block: 'start' });
+          if (!hasDesignGate) return;
+          if (!body.classList.contains('is-amora-arriving')) positionLanding();
+          if (isAmora && landing) {
+            landing.setAttribute('tabindex', '-1');
+            landing.focus({ preventScroll: true });
           }
-        }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : isSerena ? 1400 : isMeadow ? 1250 : isBlocka ? 1100 : isMayura ? 1200 : isPusaka ? 1150 : isNusantara ? 900 : isLumiere ? 950 : isElysian ? 1000 : 650);
+        };
+
+        if (isAmora && !reduceMotion) {
+          // The invitation beneath the gate is hidden until the cover's copy
+          // has cleared. Move to the welcome before revealing that layer.
+          const crossing = setTimeout(() => {
+            body.classList.add('is-amora-arriving');
+            positionLanding();
+            gate.classList.add('is-amora-crossing');
+          }, 550);
+          const end = setTimeout(finish, 1050);
+          document.addEventListener('env:navigate', () => {
+            clearTimeout(crossing);
+            clearTimeout(end);
+          }, { once: true });
+        } else {
+          setTimeout(finish, reduceMotion ? 0 : isSerena ? 1400 : isMeadow ? 1250 : isBlocka ? 1100 : isMayura ? 1200 : isPusaka ? 1150 : isNusantara ? 900 : isLumiere ? 950 : isElysian ? 1000 : 650);
+        }
         document.dispatchEvent(new CustomEvent('env:gate-opened'));
       });
 
