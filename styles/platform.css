@@ -905,10 +905,6 @@ input,select,textarea {
   border-color: #d4e3ed;
 }
 
-.editor-mobile-switch {
-  display: none;
-}
-
 .support-float {
   position: fixed;
   right: 28px;
@@ -1306,47 +1302,6 @@ input,select,textarea {
     padding: 18px;
     background: #edf2f6;
     min-height: 0;
-  }
-  .editor-mobile-switch {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-basis: 100%;
-    background: #eef3f7;
-    border-radius: 10px;
-    padding: 4px;
-  }
-  .editor-mobile-switch button {
-    flex: 1;
-    background: none;
-    border: 0;
-    padding: 9px;
-    border-radius: 7px;
-    color: #5d788a;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    font-size: .72rem;
-    cursor: pointer;
-  }
-  .editor-mobile-switch button.is-active {
-    background: #fff;
-    color: #294d65;
-    box-shadow: 0 2px 5px #233c4d10;
-  }
-  .builder[data-mobile-pane='edit'] .builder__canvas-wrap {
-    display: none;
-  }
-  .builder[data-mobile-pane='preview'] .builder__props {
-    display: none;
-  }
-  .builder[data-mobile-pane='preview'] .builder__canvas-wrap {
-    height: calc(100dvh - 232px);
-    min-height: 350px;
-  }
-  .builder[data-mobile-pane='preview'] .builder__nav {
-    display: none;
   }
   .is-workspace .builder__device {
     overscroll-behavior: auto;

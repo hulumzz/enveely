@@ -6,6 +6,7 @@ import { renderPage } from '../ui/app-shell.js';
 import { loadDraft } from '../services/draft-store.js';
 import { requireAuthenticated } from '../services/access.js';
 import { renderInvitation } from '../engine/renderer.js';
+import { editorPreviewDraft } from './editor-draft.js';
 import { attachInvitationInteractions } from '../engine/interactions.js';
 import { initInvitationMusic } from '../engine/music.js';
 import { navigate } from '../router.js';
@@ -40,7 +41,7 @@ export function renderDraftPreview(invitationId) {
     `, (root) => {
       const canvas = root.querySelector('[data-canvas]');
       const frame = root.querySelector('[data-frame]');
-      canvas.innerHTML = renderInvitation({ ...draft, status: 'draft', _draft: true });
+      canvas.innerHTML = renderInvitation(editorPreviewDraft(draft));
       attachInvitationInteractions(canvas, { demo: true });
       initInvitationMusic(canvas);
 

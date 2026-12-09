@@ -2,13 +2,14 @@ import {loadDesignAssets} from '../services/design-assets.js';
 import {icon} from '../core/icons.js';
 // Enveely — Builder page (Design-1.md §15–18).
 // Three-area editor: Section Navigator | Live Canvas | Property Panel.
-// All edits mutate the draft object -> autosave (draft-store) -> canvas repaint.
+// Edits save independently of the contextual invitation preview.
 
 import {savePendingMedia,deletePendingMedia,listPendingMedia} from '../services/pending-media.js';
 import { renderPage } from '../ui/app-shell.js';
-import { loadDraft, saveDraft } from '../services/draft-store.js';
+import { saveDraft } from '../services/draft-store.js';
 import { saveInvitation, resolveOwnedDraft } from '../services/firestore-data.js';
 import { renderInvitation } from '../engine/renderer.js';
+import { editorPreviewDraft, ensureEditorSections, sectionIsVisible, updateSectionVisibility, sectionForVisibilityField } from './editor-draft.js';
 import { startCountdowns, wireCopyButtons } from '../engine/interactions.js';
 import { uploadImage } from '../services/image-service.js';
 import { getSectionDef } from '../data/sections.js';
@@ -44,28 +45,34 @@ async function renderBuilderWorkspace(invitationId) {
   const pending=await listPendingMedia(draft.id).catch(()=>[]);
   for(const upload of pending){const url=URL.createObjectURL(upload.file);if(upload.path.startsWith('gallery.')){const slot=upload.path.slice(8);const photo=draft.content.gallery.find(photo=>photo._uploadId===slot) || draft.content.gallery[Number(slot)];if(photo?._local)photo.url=url;else {URL.revokeObjectURL(url);await deletePendingMedia(draft.id,upload.path);delete draft.content._pendingUploads?.[upload.path];}}else if(draft.content._pendingUploads?.[upload.path])setByPath(draft.content,upload.path,url);else {URL.revokeObjectURL(url);await deletePendingMedia(draft.id,upload.path);}}
   if(pending.length) toast(`${pending.length} foto belum terunggah. Gunakan tombol Coba unggah lagi.`);
-  if (!draft.sections.some(s=>s.id==='music'))draft.sections.push({id:'music',enabled:false});
+  ensureEditorSections(draft);
 
   renderPage(
     `
     <style>${builderCss}</style>
-    <div class="builder" data-builder data-mobile-pane="edit">
+    <div class="builder" data-builder data-mobile-preview="shown">
       <header class="builder__top">
         <a href="/" data-link class="builder__logo">ENVEELY</a>
-        <span class="builder__title">${escTitle(draft)}</span>
-        <span class="builder__save" data-save-status>Tersimpan</span>${pending.length ? '<button type="button" class="btn btn--ghost btn--sm" data-retry-media>Coba unggah lagi</button>' : ''}
+        <span class="builder__title">${escapeHtml(invitationTitle(draft))}</span>
+        <span class="builder__save" data-save-status role="status" aria-live="polite">Tersimpan</span>${pending.length ? '<button type="button" class="btn btn--ghost btn--sm" data-retry-media>Coba unggah lagi</button>' : ''}
         <div class="builder__top-actions">
-          <button type="button" class="btn btn--ai btn--sm" data-act="assist">${icon('edit',{size:15})} Bantu isi</button>
-          <button type="button" class="btn btn--ghost btn--sm" data-act="preview">${icon('eye',{size:16})} Pratinjau</button>
-          <button type="button" class="btn btn--primary btn--sm" data-act="publish">${icon('send',{size:16})} Publikasikan</button>
-        </div><div class="editor-mobile-switch" role="group" aria-label="Tampilan editor"><button type="button" data-mobile-pane-button="edit" class="is-active" aria-pressed="true">${icon('edit',{size:15})} Edit isi</button><button type="button" data-mobile-pane-button="preview" aria-pressed="false">${icon('eye',{size:15})} Lihat hasil</button></div>
+          <button type="button" class="btn btn--ghost btn--sm" data-act="preview" aria-label="Pratinjau penuh" title="Pratinjau penuh">${icon('external',{size:14})}<span>Pratinjau penuh</span></button>
+          <button type="button" class="btn btn--primary btn--sm" data-act="publish" aria-label="Publikasikan">${icon('send',{size:14})} Publikasikan</button>
+        </div>
       </header>
 
-      <aside class="builder__nav" data-nav></aside>
+      <aside class="builder__nav" data-nav aria-label="Bagian undangan"></aside>
 
-      <div class="builder__canvas-wrap" role="region" aria-label="Kanvas undangan">
-        <div class="builder__canvas" data-canvas></div>
-      </div>
+      <section class="builder__preview" aria-label="Pratinjau editor">
+        <div class="builder__preview-bar">
+          <span>${icon('eye',{size:13})} Pratinjau langsung</span>
+          <button type="button" class="builder__preview-toggle" data-preview-toggle aria-controls="editor-live-canvas" aria-expanded="true">Sembunyikan</button>
+        </div>
+        <div class="builder__canvas-wrap" id="editor-live-canvas" role="region" aria-label="Kanvas undangan" tabindex="0">
+          <p class="builder__preview-note" data-preview-note role="status" hidden></p>
+          <div class="builder__canvas" data-canvas></div>
+        </div>
+      </section>
 
       <aside class="builder__props" data-props></aside>
     </div>
@@ -79,10 +86,57 @@ async function renderBuilderWorkspace(invitationId) {
       };
 
       const rootEl = document.querySelector('[data-builder]');
-      rootEl.querySelectorAll('[data-mobile-pane-button]').forEach(button=>button.addEventListener('click',()=>{rootEl.dataset.mobilePane=button.dataset.mobilePaneButton;rootEl.querySelectorAll('[data-mobile-pane-button]').forEach(item=>{const active=item===button;item.classList.toggle('is-active',active);item.setAttribute('aria-pressed',String(active));});window.scrollTo({top:0,behavior:'instant'});}));
       const nav = rootEl.querySelector('[data-nav]');
       const canvas = rootEl.querySelector('[data-canvas]');
       const props = rootEl.querySelector('[data-props]');
+      const scroller = rootEl.querySelector('.builder__canvas-wrap');
+      const previewNote = rootEl.querySelector('[data-preview-note]');
+      const mobile = matchMedia('(max-width: 900px)');
+      const previewToggle = rootEl.querySelector('[data-preview-toggle]');
+      const visualViewport = window.visualViewport;
+      let previewTimer = null;
+      let previewDirty = true;
+      let previewSections = new Map();
+
+      function canvasVisible() {
+        return !mobile.matches || rootEl.dataset.mobilePreview === 'shown';
+      }
+
+      previewToggle.addEventListener('click', () => {
+        const show = !canvasVisible();
+        rootEl.dataset.mobilePreview = show ? 'shown' : 'hidden';
+        previewToggle.setAttribute('aria-expanded', String(show));
+        previewToggle.textContent = show ? 'Sembunyikan' : 'Tampilkan';
+        if (show) {
+          paintCanvas({ flush: true });
+          revealSection(state.selectedSection);
+          syncCountdown();
+        } else {
+          clearTimeout(previewTimer);
+          clearCountdowns();
+        }
+      });
+
+      function fitEditor() {
+        // Mobile keyboards resize the visual viewport on browsers where dvh does not.
+        const height = mobile.matches && visualViewport?.scale === 1
+          ? Math.round(visualViewport.height) + 'px' : '';
+        if (rootEl.style.getPropertyValue('--editor-height') !== height) {
+          rootEl.style.setProperty('--editor-height', height);
+        }
+      }
+      const handleResize = () => {
+        fitEditor();
+        previewDirty = true;
+        if (canvasVisible()) {
+          paintCanvas({ flush: true });
+          revealSection(state.selectedSection);
+          syncCountdown();
+        }
+      };
+      fitEditor();
+      mobile.addEventListener('change', handleResize);
+      visualViewport?.addEventListener('resize', fitEditor);
       const saveStatus = rootEl.querySelector('[data-save-status]');
 
       rootEl.querySelector('[data-retry-media]')?.addEventListener('click',async event=>{
@@ -105,120 +159,315 @@ async function renderBuilderWorkspace(invitationId) {
       // ---- persistence ----
       let saveTimer = null;
       let cloudTimer = null;
+      let saveVersion = 0;
+      let localSaved = true;
       function persist() {
         clearTimeout(saveTimer);
         clearTimeout(cloudTimer);
-        saveStatus.textContent = 'Menyimpan...';
+        const version = ++saveVersion;
+        saveStatus.textContent = 'Menyimpan…';
         saveTimer = setTimeout(() => {
-          const ok = saveDraft(state.draft);
-          saveStatus.textContent = ok ? `Tersimpan ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : 'Gagal menyimpan';
+          saveTimer = null;
+          localSaved = saveDraft(state.draft);
+          saveStatus.textContent = localSaved ? 'Tersimpan di perangkat' : 'Belum tersimpan';
         }, 500);
         cloudTimer = setTimeout(async () => {
-          try { const result = await saveInvitation(state.draft); saveStatus.textContent = result.cloud ? 'Tersimpan di akun' : 'Tersimpan di perangkat'; }
-          catch(error) { saveStatus.textContent = error.code === 'draft-conflict' ? error.message : 'Tersimpan di perangkat. Menunggu sinkronisasi.'; }
+          cloudTimer = null;
+          try {
+            const result = await saveInvitation(state.draft);
+            if (version === saveVersion) saveStatus.textContent = result.cloud ? 'Tersimpan di akun' : localSaved ? 'Tersimpan di perangkat' : 'Belum tersimpan';
+          } catch(error) {
+            if (version === saveVersion) saveStatus.textContent = error.code === 'draft-conflict' ? 'Konflik draf. Muat ulang untuk meninjau.' : localSaved ? 'Tersimpan di perangkat' : 'Belum tersimpan';
+          }
         }, 2200);
       }
-      const retrySave = () => { if(state.draft._dirty) saveInvitation(state.draft).then(()=>{saveStatus.textContent='Tersimpan di akun';}).catch(error=>{saveStatus.textContent=error.message;}); };
+      const retrySave = async () => {
+        if (!state.draft._dirty) return;
+        const version = saveVersion;
+        try {
+          const result = await saveInvitation(state.draft);
+          if (version === saveVersion && result.cloud) saveStatus.textContent = 'Tersimpan di akun';
+        } catch (error) {
+          if (version === saveVersion && error.code === 'draft-conflict') saveStatus.textContent = 'Konflik draf. Muat ulang untuk meninjau.';
+        }
+      };
       window.addEventListener('online',retrySave);
       const pageHide = () => saveDraft(state.draft); window.addEventListener('pagehide',pageHide);
-      document.addEventListener('env:navigate',()=>{clearTimeout(saveTimer);clearTimeout(cloudTimer);if(state.draft._dirty || saveTimer) {saveDraft(state.draft);retrySave();}window.removeEventListener('online',retrySave);window.removeEventListener('pagehide',pageHide);},{once:true});
+      document.addEventListener('env:navigate', () => {
+        clearTimeout(saveTimer); clearTimeout(cloudTimer); clearTimeout(previewTimer);
+        mobile.removeEventListener('change', handleResize);
+        visualViewport?.removeEventListener('resize', fitEditor);
+        clearCountdowns();
+        if (state.draft._dirty || saveTimer || cloudTimer) { saveDraft(state.draft); retrySave(); }
+        window.removeEventListener('online', retrySave);
+        window.removeEventListener('pagehide', pageHide);
+      }, { once: true });
 
       // ---- rendering ----
-      function paintNav() {
-        nav.innerHTML = `
-          <div class="builder__nav-head">Bagian Undangan</div>
-          ${state.draft.sections.map((s) => {
-            const def = getSectionDef(s.id);
-            return `
-            <button type="button" class="bnav__item ${s.id === state.selectedSection ? 'is-active' : ''} ${s.enabled === false ? 'is-off' : ''}" data-nav-item="${s.id}">
-              <span>${def?.labelID || s.id}</span>
-              <span class="bnav__eye" title="${s.enabled === false ? 'Tampilkan' : 'Sembunyikan'}">${icon(s.enabled === false ? 'plus' : 'eye',{size:15})}</span>
-            </button>`;
-          }).join('')}
-        `;
+      function sectionLabel(id) {
+        return id === 'rsvp' ? 'Konfirmasi hadir' : getSectionDef(id)?.labelID || id;
+      }
+
+      function paintNav({ align = false } = {}) {
+        let list = nav.querySelector('.builder__section-list');
+        if (!list) {
+          nav.innerHTML = `
+            <div class="builder__nav-head">Bagian undangan</div>
+            <div class="builder__section-list" role="group" aria-label="Pintasan bagian undangan">
+              ${state.draft.sections.map(section => {
+                const id = escapeAttr(section.id);
+                return `<div class="bnav__row"><button type="button" class="bnav__item" data-nav-item="${id}"><span>${escapeHtml(sectionLabel(section.id))}</span></button>
+                <button type="button" class="bnav__toggle" data-section-toggle="${id}" aria-label="${escapeAttr(`Tampilkan ${sectionLabel(section.id)} di undangan`)}"></button></div>`;
+              }).join('')}
+              <button type="button" class="builder__suggest-all" data-act="assist">Saran isi</button>
+            </div>`;
+          list = nav.querySelector('.builder__section-list');
+        }
+        for (const row of list.querySelectorAll(':scope > .bnav__row')) {
+          const [button, toggle] = row.children;
+          const section = state.draft.sections.find(item => item.id === button.dataset.navItem);
+          if (!section) continue;
+          const active = section.id === state.selectedSection;
+          const enabled = sectionIsVisible(state.draft, section);
+          row.classList.toggle('is-active', active);
+          row.classList.toggle('is-off', !enabled);
+          button.classList.toggle('is-active', active);
+          if (active) button.setAttribute('aria-current', 'true');
+          else button.removeAttribute('aria-current');
+          button.setAttribute('aria-label', enabled ? sectionLabel(section.id) : `${sectionLabel(section.id)} (tidak tampil)`);
+          toggle.hidden = getSectionDef(section.id)?.flexibility === 'required' && enabled;
+          toggle.setAttribute('aria-pressed', String(enabled));
+          toggle.title = enabled ? 'Sembunyikan bagian' : 'Tampilkan bagian';
+          if (toggle.dataset.enabled !== String(enabled)) {
+            toggle.dataset.enabled = String(enabled);
+            toggle.innerHTML = icon(enabled ? 'eye' : 'plus', { size: 13 });
+          }
+        }
+        const assist = nav.querySelector('[data-act="assist"]');
+        assist.disabled = state.aiBusy;
+        assist.textContent = state.aiBusy ? 'Menyiapkan saran…' : 'Saran isi';
+        if (align) alignSectionShortcut();
+      }
+
+      function alignSectionShortcut() {
+        if (!mobile.matches) return;
+        const list = nav.querySelector('.builder__section-list');
+        const active = list?.querySelector('[aria-current="true"]');
+        if (!active) return;
+        const bounds = list.getBoundingClientRect();
+        const target = active.getBoundingClientRect();
+        if (target.left < bounds.left + 8 || target.right > bounds.right - 8) {
+          list.scrollLeft += target.left - bounds.left - (bounds.width - target.width) / 2;
+        }
       }
 
       let clearCountdowns = () => {};
-      wireCopyButtons(canvas);
-      function paintCanvas() {
+      function syncCountdown() {
         clearCountdowns();
-        canvas.innerHTML = `<div class="builder__frame"><div class="builder__device">${renderInvitation({ ...state.draft, status: 'draft', _draft: true })}</div></div>`;
-        clearCountdowns = startCountdowns(canvas);
-        canvas.querySelectorAll('.sec').forEach((sec) => {
-          sec.addEventListener('click', () => selectSection(sec.dataset.section));
+        clearCountdowns = canvasVisible() ? startCountdowns(canvas) : () => {};
+      }
+      const sectionNode = id => [...canvas.querySelectorAll('.sec[data-section]')].find(node => node.dataset.section === id);
+      const sectionOffset = node => node.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      wireCopyButtons(canvas);
+
+      function paintCanvas({ flush = false } = {}) {
+        if (!flush) previewDirty = true;
+        clearTimeout(previewTimer);
+        if (!canvasVisible() || !previewDirty) return;
+        if (!flush) {
+          previewTimer = setTimeout(() => paintCanvas({ flush: true }), 170);
+          return;
+        }
+        previewDirty = false;
+        const anchor = [...canvas.querySelectorAll('.sec[data-section]')]
+          .find(node => node.getBoundingClientRect().bottom > scroller.getBoundingClientRect().top + 18);
+        const previousOffset = anchor && sectionOffset(anchor);
+        const next = document.createElement('template');
+        next.innerHTML = renderInvitation(editorPreviewDraft(state.draft, { inline: true }), {
+          onlySection: mobile.matches ? state.selectedSection : null,
         });
+        const desired = next.content.querySelector('.inv');
+        if (!desired) {
+          clearCountdowns();
+          canvas.replaceChildren(next.content);
+          previewSections.clear();
+          return;
+        }
+        // Keep existing sections when their rendered markup did not change.
+        const nextSections = new Map();
+        let countdownChanged = false;
+        const article = canvas.querySelector('.builder__device > .inv');
+        const compatible = article?.className === desired.className && article.getAttribute('style') === desired.getAttribute('style');
+        for (const child of [...desired.children]) {
+          const id = child.dataset.section;
+          if (!id) continue;
+          const html = child.outerHTML;
+          child.querySelectorAll('a,button,input,textarea,select').forEach(control => { control.tabIndex = -1; });
+          nextSections.set(id, { html, node: child });
+        }
+        if (compatible) {
+          for (const [id, current] of previewSections) {
+            if (!nextSections.has(id)) { current.node.remove(); countdownChanged ||= id === 'countdown'; }
+          }
+          let cursor = article.firstElementChild;
+          for (const [id, desired] of nextSections) {
+            const current = previewSections.get(id);
+            if (current?.html === desired.html) desired.node = current.node;
+            else if (current) { current.node.replaceWith(desired.node); if (cursor === current.node) cursor = desired.node; }
+            if (desired.node !== cursor) article.insertBefore(desired.node, cursor);
+            cursor = desired.node.nextElementSibling;
+            if (id === 'countdown' && current?.node !== desired.node) countdownChanged = true;
+          }
+        } else {
+          canvas.innerHTML = '<div class="builder__frame"><div class="builder__device"></div></div>';
+          canvas.querySelector('.builder__device').append(desired);
+          countdownChanged = true;
+        }
+        previewSections = nextSections;
+        if (countdownChanged) syncCountdown();
+        const sameAnchor = anchor && sectionNode(anchor.dataset.section);
+        if (sameAnchor) scroller.scrollTop += sectionOffset(sameAnchor) - previousOffset;
+        paintSelection();
+      }
+
+      function paintSelection() {
+        for (const [id, { node }] of previewSections) node.classList.toggle('is-editor-selected', id === state.selectedSection);
+        const section = state.draft.sections.find(item => item.id === state.selectedSection);
+        const message = section && !sectionIsVisible(state.draft, section) ? `${sectionLabel(section.id)} tidak ditampilkan di undangan.`
+          : state.selectedSection === 'music' ? 'Musik bisa dicoba di Pratinjau penuh.'
+          : !previewSections.has(state.selectedSection) ? 'Bagian ini tidak memiliki tampilan tersendiri.' : '';
+        if (previewNote.textContent !== message) previewNote.textContent = message;
+        previewNote.hidden = !message;
+      }
+
+      function revealSection(id) {
+        paintSelection();
+        const node = sectionNode(id);
+        if (!canvasVisible()) return;
+        if (!node) { scroller.scrollTop = 0; return; }
+        // Start near the name/title instead of a tall decorative lead-in on small screens.
+        const subject = mobile.matches && node.querySelector(id === 'cover' ? '.cover__names'
+          : id === 'event' ? '.event-card__info h3' : 'h2');
+        const target = subject || node;
+        const inset = subject ? 18 : 12;
+        scroller.scrollTo({ top: Math.max(0, scroller.scrollTop + sectionOffset(target) - inset), behavior: 'instant' });
       }
 
       function paintProps() {
-        const def = getSectionDef(state.selectedSection);
-        const header = propsHeader(
-          icon(({cover:'mail',couple:'users',event:'calendar',gallery:'image',rsvp:'chat',gift:'gift',music:'music',story:'edit',closing:'send'})[state.selectedSection] || 'layers',{size:20}),
-          def?.labelID || state.selectedSection,
-          'Atur konten bagian ini',
-        );
-        props.innerHTML = header + propsFor(state);
-        wireProps(props, state, { persist, paintCanvas, repaintProps: paintProps });
+        const id = state.selectedSection;
+        const title = escapeHtml(sectionLabel(id));
+        const activeSection = state.draft.sections.find(section => section.id === id);
+        const enabled = activeSection && sectionIsVisible(state.draft, activeSection);
+        const toggleable = activeSection && (getSectionDef(id)?.flexibility !== 'required' || !enabled);
+        const mobileToggle = toggleable ? `<button type="button" class="bnav__toggle bnav__toggle--mobile" data-panel-toggle aria-pressed="${enabled}" aria-label="${escapeAttr(`Tampilkan ${sectionLabel(id)} di undangan`)}">${enabled ? 'Tampil' : 'Tidak tampil'}</button>` : '';
+        const heading = propsHeader(icon(({cover:'mail',couple:'users',event:'calendar',gallery:'image',rsvp:'chat',gift:'gift',music:'music',story:'edit',closing:'send'})[id] || 'layers', { size: 14 }), title, mobileToggle);
+        props.innerHTML = heading + propsFor(state);
+        const redundantTitle = props.querySelector('.bprops__group > .bprops__title');
+        redundantTitle?.remove();
+        const panelToggle = props.querySelector('[data-panel-toggle]');
+        panelToggle?.addEventListener('click', () => {
+          setVisible(activeSection, !sectionIsVisible(state.draft, activeSection));
+          refreshVisibilityControls();
+          (props.querySelector('[data-panel-toggle]') || props.querySelector('input,textarea,button'))?.focus({ preventScroll: true });
+        });
+        wireProps(props, state, { persist, paintCanvas, repaintProps: paintProps, refreshVisibilityControls });
+        props.querySelectorAll('[data-editor-go]').forEach(button => button.addEventListener('click', () => {
+          selectSection(button.dataset.editorGo, { focusControl: true });
+        }));
       }
 
-      function selectSection(id) {
-        if (!id) return;
-        state.selectedSection = id;
-        paintNav();
-        paintProps();
-        const el = canvas.querySelector(`[data-section="${id}"]`);
-        const scroller = rootEl.querySelector('.builder__canvas-wrap');
-        if (el && scroller) scroller.scrollTo({
-          top: scroller.scrollTop + el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12,
-          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-        });
+      function setVisible(section, enabled) {
+        if (!section || (getSectionDef(section.id)?.flexibility === 'required' && !enabled)) return;
+        updateSectionVisibility(state.draft, section, enabled);
+        persist();
+        paintCanvas();
       }
+
+      function refreshVisibilityControls() {
+        paintNav();
+        const section = state.draft.sections.find(item => item.id === state.selectedSection);
+        const toggle = props.querySelector('[data-panel-toggle]');
+        const enabled = section && sectionIsVisible(state.draft, section);
+        if (toggle) {
+          toggle.hidden = enabled && getSectionDef(section.id)?.flexibility === 'required';
+          toggle.textContent = enabled ? 'Tampil' : 'Tidak tampil';
+          toggle.setAttribute('aria-pressed', String(enabled));
+        }
+        const field = [...props.querySelectorAll('[data-prop-check]')].find(input => sectionForVisibilityField(input.name) === section?.id);
+        if (field) field.checked = Boolean(enabled);
+      }
+
+      function selectSection(id, { fromCanvas = false, focusControl = false } = {}) {
+        if (!state.draft.sections.some(section => section.id === id)) return;
+        if (state.selectedSection !== id) {
+          state.selectedSection = id;
+          if (mobile.matches) previewDirty = true;
+          paintNav({ align: true });
+          paintProps();
+          props.scrollTop = 0;
+          if (focusControl) {
+            const control = [...nav.querySelectorAll('[data-nav-item]')].find(button => button.dataset.navItem === id);
+            control?.focus({ preventScroll: true });
+          }
+        }
+        if (canvasVisible()) paintCanvas({ flush: true });
+        if (fromCanvas) paintSelection();
+        else revealSection(id);
+      }
+      canvas.addEventListener('click', event => {
+        const section = event.target.closest('.sec[data-section]');
+        if (section && !event.target.closest('a,button,input,textarea,select')) selectSection(section.dataset.section, { fromCanvas: true });
+      });
 
       // ---- top actions ----
       rootEl.querySelector('[data-act="preview"]').addEventListener('click', () => {
         saveDraft(state.draft);
         window.open(`/builder/${state.draft.id}/preview`, '_blank', 'noopener');
       });
-      rootEl.querySelector('[data-act="assist"]').addEventListener('click', async (event) => {
-        if (state.aiBusy) return;
-        state.aiBusy = true;
-        const button = event.currentTarget;
-        button.disabled = true;
-        button.textContent = 'Menyusun…';
-        const result = await suggestEditorCopy({ task: 'complete', draft: state.draft });
-        applyAssistantDraft(state.draft, result.content);
-        persist(); paintCanvas(); paintProps();
-        button.disabled = false;
-        button.innerHTML = icon('edit',{size:15})+' Bantu isi';
-        state.aiBusy = false;
-        toast(result.source !== 'local' ? 'Saran teks siap kamu sesuaikan.' : 'Saran dasar sudah disiapkan. Kamu tetap bisa mengedit semuanya.', { type: 'success' });
-      });
       rootEl.querySelector('[data-act="publish"]').addEventListener('click', () => publishFlow(state, { persist, saveStatus }));
 
-      nav.addEventListener('click', (e) => {
-        const eye = e.target.closest('.bnav__eye');
-        const item = e.target.closest('[data-nav-item]');
-        if (!item) return;
-        const id = item.dataset.navItem;
-        if (eye) {
-          const s = state.draft.sections.find((x) => x.id === id);
-          s.enabled = s.enabled === false ? true : false;
-          persist(); paintNav(); paintCanvas();
-          return;
+      nav.addEventListener('click', async event => {
+        const toggle = event.target.closest('[data-section-toggle]');
+        const item = event.target.closest('[data-nav-item]');
+        const assist = event.target.closest('[data-act="assist"]');
+        if (toggle) {
+          const section = state.draft.sections.find(item => item.id === toggle.dataset.sectionToggle);
+          if (!section) return;
+          setVisible(section, !sectionIsVisible(state.draft, section));
+          refreshVisibilityControls();
+          if (toggle.hidden) toggle.previousElementSibling?.focus({ preventScroll: true });
+        } else if (item) {
+          selectSection(item.dataset.navItem, { focusControl: true });
+        } else if (assist && !state.aiBusy) {
+          state.aiBusy = true;
+          assist.disabled = true;
+          assist.textContent = 'Menyiapkan saran…';
+          try {
+            const result = await suggestEditorCopy({ task: 'complete', draft: state.draft });
+            applyAssistantDraft(state.draft, result.content);
+            persist(); paintCanvas(); paintProps();
+            toast('Saran isi diterapkan ke kolom yang kosong.', { type: 'success' });
+          } catch {
+            toast('Saran belum tersedia. Isi undangan tidak berubah.', { type: 'error' });
+          } finally {
+            state.aiBusy = false;
+            paintNav();
+          }
         }
-        selectSection(id);
       });
 
       // initial paint
-      paintNav(); paintCanvas(); paintProps();
+      paintNav(); paintCanvas({ flush: true }); paintProps();
+      revealSection(state.selectedSection);
     },
   );
 }
 
-function escTitle(draft) {
+function invitationTitle(draft) {
   const g = draft.content.groom?.name || '';
   const b = draft.content.bride?.name || '';
   const t = [g, b].filter(Boolean).join(' & ');
-  return escapeHtml(t ? `${t} · ${draft.design.templateId}` : draft.id);
+  return t ? `${t} · ${draft.design.templateId}` : 'Undangan baru';
 }
 
 function propsFor(state) {
@@ -238,8 +487,8 @@ function propsFor(state) {
     case 'music': return musicProps(draft);
     case 'quote': return quoteProps(draft);
     case 'info': return infoSectionProps(draft);
-    case 'map': return panel('Lokasi Acara','<p class="bprops__hint">Peta mengikuti alamat acara pertama. Lengkapi nama tempat dan alamat pada bagian Acara.</p>');
-    case 'wishes': return panel('Ucapan',`<label class="fld-ui fld-ui--check"><input type="checkbox" name="wishesEnabled" ${draft.content.wishesEnabled!==false?'checked':''} data-prop-check/><span>Terima ucapan dari tamu</span></label><p class="bprops__hint">Setujui ucapan dari dashboard Tamu & Ucapan sebelum ditampilkan.</p>`);
+    case 'map': return panel('Lokasi Acara','<p class="bprops__hint">Peta memakai lokasi acara pertama yang terisi.</p><button type="button" class="bevent-add" data-editor-go="event">Ubah alamat acara</button>');
+    case 'wishes': return panel('Ucapan',`<label class="fld-ui fld-ui--check"><input type="checkbox" name="wishesEnabled" ${sectionIsVisible(draft, draft.sections.find(section => section.id === 'wishes'))?'checked':''} data-prop-check/><span>Terima ucapan dari tamu</span></label><p class="bprops__hint">Setujui ucapan dari dashboard Tamu & Ucapan sebelum ditampilkan.</p>`);
     default: return genericProps(draft, selectedSection);
   }
 }
@@ -255,34 +504,30 @@ function panel(title, body, hint = '') {
   </div>`;
 }
 
-function propsHeader(iconChar, title, subtitle) {
+function propsHeader(iconChar, title, mobileToggle) {
   return `
   <header class="builder__props-head">
     <span class="builder__props-head-icon">${iconChar || icon('layers',{size:20})}</span>
-    <span class="builder__props-head-text">
-      <strong>${title}</strong>
-      <small>${subtitle}</small>
-    </span>
-    <span class="builder__props-ai">Saran tersedia di kolom teks</span>
+    <h2 class="builder__props-heading">${title}</h2>${mobileToggle}
   </header>`;
 }
 
 function field(label, name, value, attrs = '') {
   return `
-  <label class="fld-ui fld-ui--sm">
-    <span>${label}</span>
-    <input name="${name}" value="${escapeAttr(value)}" ${attrs} data-prop-input/>
+  <div class="fld-ui fld-ui--sm">
+    <label for="editor-${name}">${label}</label>
+    <input id="editor-${name}" name="${name}" value="${escapeAttr(value)}" ${attrs} data-prop-input/>
     ${aiButton(name)}
-  </label>`;
+  </div>`;
 }
 
-function textarea(label, name, value, placeholder = '') {
+function textarea(label, name, value, rows = 3) {
   return `
-  <label class="fld-ui fld-ui--sm">
-    <span>${label}</span>
-    <textarea name="${name}" rows="3" placeholder="${escapeAttr(placeholder)}" data-prop-input>${escapeHtml(value)}</textarea>
+  <div class="fld-ui fld-ui--sm">
+    <label for="editor-${name}">${label}</label>
+    <textarea id="editor-${name}" name="${name}" rows="${rows}" data-prop-input>${escapeHtml(value)}</textarea>
     ${aiButton(name)}
-  </label>`;
+  </div>`;
 }
 
 function aiButton(name) {
@@ -298,22 +543,23 @@ function coupleProps(draft) {
   return panel(
     'Mempelai',
     `
-    ${field('Nama pria', 'groom.name', c.groom.name)}
-    ${field('Panggilan pria', 'groom.nickname', c.groom.nickname)}
+    ${field('Nama mempelai pria', 'groom.name', c.groom.name)}
+    ${field('Nama panggilan (opsional)', 'groom.nickname', c.groom.nickname)}
+    ${textarea('Keterangan mempelai pria (opsional)', 'groom.description', c.groom.description, 2)}
     <div class="fld-ui fld-ui--sm">
       <span>Foto pria</span>
       ${photoControl('groom.photoUrl', c.groom.photoUrl)}
     </div>
     <hr class="bprops__sep"/>
-    ${field('Nama wanita', 'bride.name', c.bride.name)}
-    ${field('Panggilan wanita', 'bride.nickname', c.bride.nickname)}
+    ${field('Nama mempelai wanita', 'bride.name', c.bride.name)}
+    ${field('Nama panggilan (opsional)', 'bride.nickname', c.bride.nickname)}
+    ${textarea('Keterangan mempelai wanita (opsional)', 'bride.description', c.bride.description, 2)}
     <div class="fld-ui fld-ui--sm">
       <span>Foto wanita</span>
       ${photoControl('bride.photoUrl', c.bride.photoUrl)}
     </div>
     ${field('Tanggal pernikahan', 'weddingDate', c.weddingDate, 'type="date"')}
     `,
-    'Nama panjang otomatis menyesuaikan ukuran huruf.',
   );
 }
 
@@ -327,20 +573,21 @@ function eventsProps(draft) {
         <div class="bevent" data-event-index="${i}">
           <div class="bevent__head">
             <strong>${escapeHtml(ev.title || `Acara ${i + 1}`)}</strong>
-            <button type="button" class="icon-btn" data-del-event="${i}" title="Hapus">${icon('trash',{size:15})}</button>
+            <button type="button" class="icon-btn" data-del-event="${i}" title="Hapus acara" aria-label="Hapus acara ${i + 1}">${icon('trash',{size:15})}</button>
           </div>
-          ${field('Judul', `events.${i}.title`, ev.title)}
+          ${field('Nama acara', `events.${i}.title`, ev.title)}
           <div class="form-row form-row--2">
             ${field('Tanggal', `events.${i}.date`, ev.date || '', 'type="date"')}
-            ${field('Jam', `events.${i}.startTime`, ev.startTime || '', 'placeholder="08.00"')}
+            ${field('Jam mulai', `events.${i}.startTime`, ev.startTime || '', 'placeholder="08.00"')}
           </div>
-          ${field('Venue', `events.${i}.venue`, ev.venue || '')}
-          ${field('Alamat', `events.${i}.address`, ev.address || '')}
+          ${field('Jam selesai (opsional)', `events.${i}.endTime`, ev.endTime || '', 'placeholder="10.00"')}
+          ${field('Nama tempat', `events.${i}.venue`, ev.venue || '')}
+          ${textarea('Alamat lengkap', `events.${i}.address`, ev.address || '', 2)}
         </div>`).join('')}
-      <button type="button" class="bevent-add" data-add-event>+ Tambah Acara Baru</button>
+      <button type="button" class="bevent-add" data-add-event>+ Tambah acara</button>
     </div>
     `,
-    'Akad dan resepsi biasanya cukup. Tambah acara lagi jika ada after party atau syukuran.',
+    'Isi akad dan resepsi terpisah jika waktu atau lokasinya berbeda.',
   );
 }
 
@@ -361,12 +608,11 @@ function galleryProps(draft, state) {
           <button type="button" class="icon-btn icon-btn--danger" data-del-photo="${i}" title="Hapus">${icon('trash',{size:15})}</button>
         </figure>`).join('')}
       <label class="upload-drop ${state.uploading || !remaining ? 'is-busy' : ''}">
-        <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-gallery-upload ${remaining ? '' : 'disabled'}/>
+        <input type="file" accept="image/jpeg,image/png,image/webp" multiple class="builder__file-input" data-gallery-upload ${remaining && !state.uploading ? '' : 'disabled'}/>
         <strong>${state.uploading ? 'Mengunggah…' : remaining ? '+ Tambah Foto' : 'Galeri sudah lengkap'}</strong>
         <small>${state.uploading ? 'Mohon tunggu sebentar' : remaining ? `JPG, PNG, atau WebP · tambah hingga ${remaining} foto lagi` : 'Hapus satu foto untuk menambahkan foto baru'}</small>
       </label>
     </div>
-    <p class="bprops__hint">Jatah galeri mengikuti desain dan paket yang dipilih. Foto otomatis dikompresi ke maks 1400px sebelum diunggah.</p>
     `,
   );
 }
@@ -377,7 +623,7 @@ function infoProps(draft) {
     `
     ${field('Tanggal target', 'weddingDate', draft.content.weddingDate, 'type="date"')}
     `,
-    'Countdown mengikuti tanggal pernikahan.',
+    'Tanggal ini juga dipakai di sampul.',
   );
 }
 
@@ -387,13 +633,13 @@ function musicProps(draft) {
     'Musik Latar',
     `
     <label class="fld-ui fld-ui--sm fld-ui--check">
-      <input type="checkbox" name="musicSettings.enabled" ${m.enabled ? 'checked' : ''} data-prop-check/>
+      <input type="checkbox" name="musicSettings.enabled" ${sectionIsVisible(draft, draft.sections.find(section => section.id === 'music')) ? 'checked' : ''} data-prop-check/>
       <span>Aktifkan musik</span>
     </label>
-    ${field('URL audio (mp3)', 'musicSettings.url', m.url || '', 'placeholder="https://.../lagu.mp3"')}
+    ${field('Tautan file MP3', 'musicSettings.url', m.url || '', 'placeholder="https://.../lagu.mp3"')}
     <label class="fld-ui fld-ui--sm fld-ui--check">
       <input type="checkbox" name="musicSettings.autoplay" ${(m.autoplay !== false) ? 'checked' : ''} data-prop-check/>
-      <span>Coba putar otomatis setelah tamu membuka</span>
+      <span>Putar setelah undangan dibuka</span>
     </label>
     <label class="fld-ui fld-ui--sm fld-ui--check">
       <input type="checkbox" name="musicSettings.loop" ${(m.loop !== false) ? 'checked' : ''} data-prop-check/>
@@ -401,7 +647,7 @@ function musicProps(draft) {
     </label>
     ${field('Volume (0–1)', 'musicSettings.volume', m.volume ?? 0.55, 'type="number" min="0" max="1" step="0.05"')}
     `,
-    'Browser membatasi autoplay; tombol musik selalu tampil di undangan.',
+    'Gunakan tautan langsung ke file MP3, bukan tautan Spotify atau YouTube.',
   );
 }
 
@@ -409,7 +655,7 @@ function genericProps(draft, sectionId) {
   const def = getSectionDef(sectionId);
   return panel(
     def?.labelID || sectionId,
-    `<p class="bprops__hint">Bagian ini mengikuti desain template. Aktifkan/nonaktifkan dari daftar bagian di sebelah kiri.</p>`,
+    `<p class="bprops__hint">Bagian ini mengikuti desain undangan dan tidak punya kolom isian.</p>`,
   );
 }
 
@@ -419,13 +665,15 @@ function coverProps(draft) {
   return panel(
     'Sampul',
     `
-    ${field('Teks kecil di atas nama', 'coverEyebrow', c.coverEyebrow || 'THE WEDDING OF', 'maxlength="60"')}
+    ${field('Teks kecil di atas nama', 'coverEyebrow', c.coverEyebrow ?? 'THE WEDDING OF', 'maxlength="60"')}
+    ${field('Sapaan tamu (opsional)', 'guestGreeting', c.guestGreeting || '', 'maxlength="85"')}
+    <p class="bprops__hint">Sapaan muncul saat tautan dibuka dengan nama tamu.</p>
     <div class="fld-ui fld-ui--sm">
       <span>Foto sampul</span>
       ${photoControl('coverImage', c.coverImage)}
     </div>
     `,
-    'Foto sampul jadi latar belakang pertama yang dilihat tamu. Pakai foto portrait dengan pencahayaan lembut.',
+    'Pilih foto vertikal. Cek potongan fotonya di pratinjau.',
   );
 }
 
@@ -435,10 +683,10 @@ function welcomeProps(draft) {
   return panel(
     'Pembuka',
     `
-    ${textarea('Teks pembuka', 'welcomeMessage', c.welcomeMessage || '', 'Kalimat sambutan untuk tamu...')}
+    ${textarea('Teks pembuka', 'welcomeMessage', c.welcomeMessage || '')}
     ${field('Nama yang mengundang (opsional)', 'hostName', c.hostName || '', 'placeholder="cth. Keluarga Bapak Hartono"')}
     `,
-    'Bagian ini tampil tepat setelah tamu membuka sampul. Buat kalimat singkat yang hangat.',
+    'Bagian ini tampil tepat setelah tamu membuka sampul.',
   );
 }
 
@@ -448,10 +696,9 @@ function parentsProps(draft) {
   return panel(
     'Orang Tua',
     `
-    ${textarea('Orang tua mempelai pria', 'parents.groom', p.groom || '', 'cth. Bapak Hartono & Ibu Dewi Lestari')}
-    ${textarea('Orang tua mempelai wanita', 'parents.bride', p.bride || '', 'cth. Bapak Bambang & Ibu Sri Handayani')}
+    ${textarea('Orang tua mempelai pria', 'parents.groom', p.groom || '')}
+    ${textarea('Orang tua mempelai wanita', 'parents.bride', p.bride || '')}
     `,
-    'Format penulisan bebas, pisahkan orang tua pria & wanita agar penempatannya simetris.',
   );
 }
 
@@ -470,13 +717,13 @@ function storyProps(draft, state) {
           </div>
           ${field('Waktu / Tahun', `story.${i}.date`, s.date || '', 'placeholder="cth. 2022"')}
           ${field('Judul', `story.${i}.title`, s.title || '')}
-          ${textarea('Cerita singkat', `story.${i}.text`, s.text || '', 'Beberapa kalimat tentang momen ini...')}
+          ${textarea('Cerita singkat', `story.${i}.text`, s.text || '')}
           <div class="fld-ui fld-ui--sm">
             <span>Foto (opsional)</span>
             ${photoControl(`story.${i}.image`, s.image || '')}
           </div>
         </div>`).join('')}
-      <button type="button" class="bevent-add" data-add-story>+ Tambah Momen</button>
+      <button type="button" class="bevent-add" data-add-story>+ Tambah momen</button>
     </div>
     `,
     'Ceritakan 2–4 momen penting. Foto opsional, boleh ditambahkan nanti.',
@@ -490,7 +737,7 @@ function rsvpProps(draft) {
     'Konfirmasi Kehadiran',
     `
     <label class="fld-ui fld-ui--sm fld-ui--check">
-      <input type="checkbox" name="rsvpSettings.enabled" ${s.enabled !== false ? 'checked' : ''} data-prop-check/>
+      <input type="checkbox" name="rsvpSettings.enabled" ${sectionIsVisible(draft, draft.sections.find(section => section.id === 'rsvp')) ? 'checked' : ''} data-prop-check/>
       <span>Aktifkan RSVP</span>
     </label>
     <label class="fld-ui fld-ui--sm fld-ui--check">
@@ -519,10 +766,10 @@ function giftProps(draft, state) {
     'Hadiah',
     `
     <label class="fld-ui fld-ui--sm fld-ui--check">
-      <input type="checkbox" name="giftSettings.enabled" ${g.enabled ? 'checked' : ''} data-prop-check/>
+      <input type="checkbox" name="giftSettings.enabled" ${sectionIsVisible(draft, draft.sections.find(section => section.id === 'gift')) ? 'checked' : ''} data-prop-check/>
       <span>Tampilkan info hadiah</span>
     </label>
-    ${textarea('Alamat kirim kado (opsional)', 'giftSettings.address', g.address || '', 'cth. Jl. Mawar No. 12, Jakarta')}
+    ${textarea('Alamat kirim kado (opsional)', 'giftSettings.address', g.address || '')}
     <div class="bgift-accounts">
       <label class="bprops__hint">Rekening</label>
       ${accounts.map((a, i) => `
@@ -549,13 +796,12 @@ function closingProps(draft) {
   return panel(
     'Penutup',
     `
-    ${textarea('Kalimat penutup', 'closingMessage', c.closingMessage || '', 'Ucapan terima kasih untuk tamu...')}
+    ${textarea('Kalimat penutup', 'closingMessage', c.closingMessage || '')}
     <div class="fld-ui fld-ui--sm">
       <span>Foto penutup (opsional)</span>
       ${photoControl('closingImage', c.closingImage || '')}
     </div>
     `,
-    'Bagian ini jadi penutup setelah tamu memberi ucapan atau konfirmasi.',
   );
 }
 
@@ -565,10 +811,9 @@ function quoteProps(draft) {
   return panel(
     'Kutipan',
     `
-    ${textarea('Teks kutipan', 'quoteSettings.text', q.text || '', 'Kutipan, ayat, atau kalimat favorit...')}
-    ${field('Sumber / Attribution (opsional)', 'quoteSettings.source', q.source || '', 'placeholder="cth. QS. Ar-Rum: 21"')}
+    ${textarea('Teks kutipan', 'quoteSettings.text', q.text || '')}
+    ${field('Sumber kutipan (opsional)', 'quoteSettings.source', q.source || '', 'placeholder="cth. QS. Ar-Rum: 21"')}
     `,
-    'Tampil dengan layout centered italic di antara section utama.',
   );
 }
 
@@ -578,11 +823,10 @@ function infoSectionProps(draft) {
   return panel(
     'Info Penting',
     `
-    ${field('Dress code (warna yang dihindari)', 'infoSettings.dressCode', i.dressCode || '', 'placeholder="cth. Hindari putih dan merah"')}
-    ${textarea('Info akses / parkir / transport', 'infoSettings.access', i.access || '', 'Parkir tersedia di basement, akses dari pintu samping...')}
-    ${textarea('Catatan tambahan', 'infoSettings.notes', i.notes || '', 'Info lain yang perlu tamu tahu...')}
+    ${field('Pakaian tamu (opsional)', 'infoSettings.dressCode', i.dressCode || '', 'placeholder="cth. Hindari putih dan merah"')}
+    ${textarea('Akses dan parkir (opsional)', 'infoSettings.access', i.access || '')}
+    ${textarea('Catatan tambahan (opsional)', 'infoSettings.notes', i.notes || '')}
     `,
-    'Tamu bisa melihat info praktis dalam satu kartu.',
   );
 }
 
@@ -592,8 +836,8 @@ function photoControl(path, url) {
     <span class="photo-slot__thumb">${url ? `<img src="${escapeAttr(url)}" alt=""/>` : '<em>Kosong</em>'}</span>
     <span class="photo-slot__actions">
       <label class="upload-btn ${url ? '' : 'upload-btn--primary'}">
-        <input type="file" accept="image/jpeg,image/png,image/webp" hidden data-photo-upload/>
-        ${url ? 'Ganti Foto' : 'Pilih Foto'}
+        <input type="file" class="builder__file-input" accept="image/jpeg,image/png,image/webp" data-photo-upload/>
+        <span data-photo-cta>${url ? 'Ganti foto' : 'Pilih foto'}</span>
       </label>
       ${url ? `<button type="button" class="text-link" data-photo-remove>Hapus foto</button>` : ''}
     </span>
@@ -602,27 +846,7 @@ function photoControl(path, url) {
 
 /* ---------- Property wiring ---------- */
 
-const REPAINT_ON_INPUT = new RegExp(
-  [
-    '^(groom|bride)\\.(name|nickname|photoUrl)$',
-    '^weddingDate$',
-    '^coverImage$',
-    '^coverEyebrow$',
-    '^welcomeMessage$',
-    '^hostName$',
-    '^closingMessage$',
-    '^closingImage$',
-    '^events\\.\\d+\\.(title|date|startTime|venue|address)$',
-    '^musicSettings\\.',
-    '^parents\\.(groom|bride)$',
-    '^story\\.\\d+\\.',
-    '^quoteSettings\\.',
-    '^infoSettings\\.',
-    '^giftSettings\\.address$',
-  ].join('|')
-);
-
-function wireProps(root, state, { persist, paintCanvas, repaintProps }) {
+function wireProps(root, state, { persist, paintCanvas, repaintProps, refreshVisibilityControls }) {
   const draft = state.draft;
 
   // text/date inputs + textareas — path based binding e.g. "groom.name", "events.0.title"
@@ -632,10 +856,13 @@ function wireProps(root, state, { persist, paintCanvas, repaintProps }) {
       if (input.type === 'number') value = Number(value);
       setByPath(draft.content, input.name, value);
       persist();
-      // Repaint canvas for any field that affects the rendered invitation.
-      if (input.name || REPAINT_ON_INPUT.test(input.name)) {
-        paintCanvas();
+      if (input.name === 'groom.name' || input.name === 'bride.name') {
+        document.querySelector('.builder__title').textContent = invitationTitle(draft);
       }
+      const group = input.closest('.bevent, .bstory__item');
+      const heading = group?.querySelector('strong');
+      if (heading && input.name.endsWith('.title')) heading.textContent = value || 'Tanpa judul';
+      paintCanvas();
     });
   });
 
@@ -643,11 +870,14 @@ function wireProps(root, state, { persist, paintCanvas, repaintProps }) {
     button.addEventListener('click', async () => {
       if (button.disabled) return;
       const path = button.dataset.aiSuggest;
+      const original = getByPath(draft.content, path);
       button.disabled = true;
       button.textContent = 'Menyusun…';
       const result = await suggestEditorCopy({ task: 'field', field: path, draft });
       const value = String(result.value || '').trim();
-      if (value) {
+      if (value && getByPath(draft.content, path) !== original) {
+        toast('Isian yang barusan kamu ubah tetap dipakai.');
+      } else if (value) {
         setByPath(draft.content, path, value);
         const input = [...root.querySelectorAll('[data-prop-input]')].find((item) => item.name === path);
         if (input) input.value = value;
@@ -664,7 +894,11 @@ function wireProps(root, state, { persist, paintCanvas, repaintProps }) {
   // checkboxes (music settings etc.)
   root.querySelectorAll('[data-prop-check]').forEach((input) => {
     input.addEventListener('change', () => {
-      setByPath(draft.content, input.name, input.checked);
+      const section = draft.sections.find(item => item.id === sectionForVisibilityField(input.name));
+      if (section) {
+        updateSectionVisibility(draft, section, input.checked);
+        refreshVisibilityControls();
+      } else setByPath(draft.content, input.name, input.checked);
       persist();
       paintCanvas();
     });
@@ -672,7 +906,7 @@ function wireProps(root, state, { persist, paintCanvas, repaintProps }) {
 
   // add/remove event
   root.querySelector('[data-add-event]')?.addEventListener('click', () => {
-    draft.content.events.push({ id: `event-${Date.now()}`, title: 'Acara Baru', date: draft.content.weddingDate || '', startTime: '', venue: '', address: '' });
+    draft.content.events.push({ id: `event-${Date.now()}`, title: 'Acara Baru', date: draft.content.weddingDate || '', startTime: '', endTime: '', venue: '', address: '' });
     persist(); paintCanvas(); repaintProps();
   });
   root.querySelectorAll('[data-del-event]').forEach((btn) => {
@@ -690,7 +924,12 @@ function wireProps(root, state, { persist, paintCanvas, repaintProps }) {
   });
   root.querySelectorAll('[data-del-story]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      draft.content.story.splice(Number(btn.dataset.delStory), 1);
+      const index = Number(btn.dataset.delStory);
+      if (Object.keys(draft.content._pendingUploads || {}).some(path => /^story\.\d+\.image$/.test(path) && Number(path.split('.')[1]) >= index)) {
+        toast('Selesaikan unggahan foto cerita, atau hapus fotonya sebelum menghapus momen.', { type: 'error' });
+        return;
+      }
+      draft.content.story.splice(index, 1);
       persist(); paintCanvas(); repaintProps();
     });
   });
@@ -723,11 +962,13 @@ function wireProps(root, state, { persist, paintCanvas, repaintProps }) {
     }
     if (accepted.length < files.length) toast(`Kami menambahkan ${accepted.length} foto sesuai sisa jatah galeri.`, { type: 'success' });
     state.uploading = true;
-    repaintProps();
-    const tasks = accepted.map((file) => uploadWithLocalPreview(file, draft, 'gallery'));
+    const tasks = accepted.map(file => uploadWithLocalPreview(file, draft, 'gallery'));
+    // uploadWithLocalPreview inserts all local thumbnails before awaiting storage.
+    paintCanvas(); repaintProps();
     await Promise.allSettled(tasks);
     state.uploading = false;
-    persist(); paintCanvas(); repaintProps();
+    persist(); paintCanvas();
+    if (state.selectedSection === 'gallery') repaintProps();
   });
 
   // remove gallery photo
@@ -750,11 +991,23 @@ function wireProps(root, state, { persist, paintCanvas, repaintProps }) {
       const slot = input.closest('[data-photo-path]');
       const path = slot.dataset.photoPath;
       const label = slot.querySelector('.upload-btn');
-      const original = label.textContent;
-      label.textContent = 'Mengunggah...';
-      await uploadWithLocalPreview(file, draft, 'hero', { path, setPath: true });
-      label.textContent = original;
-      persist(); paintCanvas(); repaintProps();
+      const labelText = label.querySelector('[data-photo-cta]');
+      const original = labelText.textContent;
+      const selected = state.selectedSection;
+      const thumb = slot.querySelector('.photo-slot__thumb');
+      input.disabled = true;
+      labelText.textContent = 'Mengunggah…';
+      await uploadWithLocalPreview(file, draft, 'hero', { path, setPath: true, onLocal: url => {
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = '';
+        thumb.replaceChildren(img);
+        paintCanvas();
+      }});
+      input.disabled = false;
+      labelText.textContent = original;
+      persist(); paintCanvas();
+      if (selected === state.selectedSection && slot.isConnected) repaintProps();
     });
   });
   root.querySelectorAll('[data-photo-remove]').forEach((btn) => {
@@ -794,6 +1047,8 @@ async function uploadWithLocalPreview(file, draft, preset, opts = {}) {
   };
 
   if (opts.setPath && opts.path) {
+    const previous = getByPath(draft.content, opts.path);
+    if (String(previous).startsWith('blob:')) URL.revokeObjectURL(previous);
     setByPath(draft.content, opts.path, localUrl);
     if (!draft.content._pendingUploads) draft.content._pendingUploads = {};
     draft.content._pendingUploads[opts.path] = uploadId;
@@ -803,6 +1058,7 @@ async function uploadWithLocalPreview(file, draft, preset, opts = {}) {
     draft.content._pendingUploads[`gallery.${uploadId}`] = uploadId;
   }
 
+  opts.onLocal?.(localUrl);
   const pendingPath=opts.setPath ? opts.path : `gallery.${uploadId}`;
   try {await savePendingMedia(draft.id,pendingPath,file,preset,uploadId);}catch{toast('Penyimpanan foto lokal penuh. Biarkan halaman terbuka sampai upload selesai.',{type:'error'});}
   saveDraft(draft);
