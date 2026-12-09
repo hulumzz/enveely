@@ -18,9 +18,9 @@ const shotDir = process.env.SCREENSHOT_DIR;
 if (shotDir) await mkdir(shotDir, { recursive: true });
 
 try {
-  for (const width of [320, 390, 900, 1024, 1440]) {
+  for (const [width, height] of [[320,640], [390,844], [667,375], [900,844], [1024,844], [1440,844]]) {
     const mobile = width <= 900;
-    const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
     await context.route('**/src/services/auth.js', route => route.fulfill({
       contentType: 'application/javascript',
       body: `
@@ -47,12 +47,27 @@ try {
     const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
     const pick = id => page.locator(`[data-nav-item="${id}"]`).click();
     const title = page.getByRole('textbox', { name: 'Nama acara', exact: true }).first();
-    const previewBtn = page.getByRole('button', { name: 'Lihat hasil', exact: true });
-    const editBtn = page.getByRole('button', { name: 'Edit isi', exact: true });
-    const sectionOffset = id => page.locator(`[data-canvas] [data-section="${id}"]`).evaluate(el =>
-      Math.round(el.getBoundingClientRect().top - el.closest('.builder__canvas-wrap').getBoundingClientRect().top));
+    const togglePreview = page.locator('[data-preview-toggle]');
+    const form = page.locator('[data-props]');
+    const bounds = page.locator('#editor-live-canvas');
+    const isOnScreen = locator => locator.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return r.top >= 0 && r.top < innerHeight && r.height > 0;
+    });
     assert(await noOverflow(), `Editor overflows at ${width}px`);
-    assert.equal(await canvas.locator('.inv').count(), mobile ? 0 : 1);
+    assert.equal(await canvas.locator('.inv').count(), 1);
+    assert(await isOnScreen(bounds));
+    assert(await isOnScreen(form));
+    if (mobile) {
+      assert.equal(await canvas.locator('.sec[data-section]').count(), 1, 'phone renders only the active section');
+      assert.equal(await canvas.locator('.sec[data-section]').getAttribute('data-section'), 'cover');
+      const names = canvas.locator('.cover__names');
+      assert(await names.evaluate(el => {
+        const names = el.getBoundingClientRect();
+        const pane = el.closest('.builder__canvas-wrap').getBoundingClientRect();
+        return names.bottom > pane.top && names.top < pane.bottom;
+      }), 'cover names enter the visible preview');
+    }
     assert.equal(await page.locator('[data-section-select]').count(), 0);
     if (mobile && width < 900) assert(await page.locator('.builder__section-list').evaluate(node => node.scrollWidth > node.clientWidth));
     assert.match(await page.locator('[data-nav-item="parents"]').getAttribute('aria-label'), /tidak tampil/);
@@ -72,36 +87,45 @@ try {
     await page.getByRole('textbox', { name: 'Jam selesai (opsional)' }).first().fill('12.30');
     await page.waitForFunction(({ id }) => JSON.parse(localStorage.getItem('env_draft_' + id)).content.events[0].title === 'Akad Uji', fixture);
     assert.equal(await page.locator('.bevent__head strong').first().textContent(), 'Akad Uji');
+    await page.waitForFunction(() => document.querySelector('[data-canvas] [data-section="event"]').innerText.includes('Akad Uji'));
+    assert.equal(await page.evaluate(() => window.originalCover === document.querySelector('[data-canvas] [data-section="cover"]')), true, 'unchanged sections are not replaced');
+    assert((await page.evaluate(() => window.previewChanges)) <= 4, 'rapid typing is batched; avoid replacing the whole preview');
+    assert(await isOnScreen(title), 'editing and preview can be seen together');
     if (mobile) {
-      assert.equal(await page.evaluate(() => window.previewChanges), 0, 'hidden preview does not render while typing');
-      await page.evaluate(() => window.scrollTo(0, 200));
-      const scrollY = await page.evaluate(() => window.scrollY);
-      await previewBtn.click();
-      await page.waitForFunction(() => Math.abs(document.querySelector('[data-canvas] [data-section="event"]')?.getBoundingClientRect().top - document.querySelector('.builder__canvas-wrap').getBoundingClientRect().top - 12) <= 3);
-      assert(await noOverflow(), `Preview overflows at ${width}px`);
-      if (shotDir && width === 390) await page.screenshot({ path: `${shotDir}/enveely-editor-hasil-hp.png` });
-      await editBtn.click();
-      await page.waitForFunction(y => Math.abs(window.scrollY - y) <= 3, scrollY);
-      assert.equal(await title.inputValue(), 'Akad Uji', 'switching panes preserves form values');
-      assert.equal(await page.locator('[data-nav-item="event"]').getAttribute('aria-current'), 'true');
-    } else {
+      const previewSize = await bounds.boundingBox();
+      if (width < 640) assert(previewSize.height < height * .45);
+      else assert((await form.boundingBox()).x > previewSize.x + previewSize.width - 3, 'tablet preview beside form');
+      await togglePreview.click();
+      assert.equal(await togglePreview.getAttribute('aria-expanded'), 'false');
+      assert.equal(await bounds.isVisible(), false);
+      const changes = await page.evaluate(() => window.previewChanges);
+      await title.fill('Akad tersembunyi');
+      await page.waitForFunction(({id}) => JSON.parse(localStorage.getItem('env_draft_' + id)).content.events[0].title === 'Akad tersembunyi', fixture);
+      assert.equal(await page.evaluate(() => window.previewChanges), changes, 'collapsed preview does not update DOM');
+      await togglePreview.click();
+      await page.waitForFunction(() => document.querySelector('[data-canvas] [data-section="event"]').innerText.includes('Akad tersembunyi'));
+      await title.fill('Akad Uji');
       await page.waitForFunction(() => document.querySelector('[data-canvas] [data-section="event"]').innerText.includes('Akad Uji'));
-      assert.equal(await page.evaluate(() => window.originalCover === document.querySelector('[data-canvas] [data-section="cover"]')), true, 'unchanged cover is not replaced');
-      assert(Math.abs(await sectionOffset('event') - 12) <= 3, 'desktop canvas preserves scroll position');
+      assert(await noOverflow());
+      if (shotDir && width === 390) {
+        await page.screenshot({ path: `${shotDir}/enveely-editor-live-hp.png` });
+        // Simulate less visible space (keyboard) without relying on an installed OS keyboard.
+        await page.setViewportSize({ width, height: 420 });
+        await page.waitForFunction(() => document.querySelector('#editor-live-canvas').clientHeight < 150);
+        assert((await bounds.boundingBox()).height < previewSize.height);
+        assert((await form.boundingBox()).height > 140);
+        await page.setViewportSize({ width, height });
+      }
     }
     assert((await canvas.locator('[data-section="event"]').textContent()).includes('Akad Uji'));
     await pick('quote');
     const toggle = page.getByRole('button', { name: 'Tampilkan Kutipan di undangan', exact: true }).filter({ visible: true });
     await toggle.click();
     assert.match(await page.locator('[data-nav-item="quote"]').getAttribute('aria-label'), /tidak tampil/);
-    if (mobile) await previewBtn.click();
     await canvas.locator('[data-section="quote"]').waitFor({ state: 'detached' });
     assert.match(await page.locator('[data-preview-note]').textContent(), /tidak ditampilkan/);
-    if (mobile) await editBtn.click();
     await toggle.click();
-    if (mobile) await previewBtn.click();
     await canvas.locator('[data-section="quote"]').waitFor();
-    if (mobile) await editBtn.click();
 
     if (width === 390) {
       await pick('cover');
@@ -122,12 +146,12 @@ try {
         return content.coverImage === '/favicon.svg' && content.groom.description === 'Keterangan yang ditulis sendiri';
       }, fixture);
       assert(await desc.evaluate(el => el === document.activeElement));
-      await previewBtn.click();
       assert.match(await canvas.locator('[data-section="couple"]').textContent(), /Keterangan yang ditulis sendiri/);
+      await pick('cover');
       assert.match(await canvas.locator('[data-section="cover"]').textContent(), /Untuk sahabat kami/);
+      await pick('map');
       assert.equal(await canvas.locator('[data-section="map"] iframe').count(), 0);
       await pick('gift');
-      await editBtn.click();
       const gift = page.getByRole('checkbox', { name: 'Tampilkan info hadiah' });
       await gift.uncheck();
       assert.match(await page.locator('[data-nav-item="gift"]').getAttribute('aria-label'), /tidak tampil/);
@@ -142,7 +166,6 @@ try {
     }
 
     await pick('event');
-    if (mobile) await previewBtn.click();
     assert.match(await canvas.locator('[data-section="event"]').textContent(), /12.30/);
     if (shotDir && width === 1440) await page.screenshot({ path: `${shotDir}/enveely-editor-desktop.png` });
     const popup = context.waitForEvent('page');
@@ -153,7 +176,7 @@ try {
     await context.close();
   }
   assert.deepEqual(errors, []);
-  console.log('PASS: five widths; horizontal shortcuts, section preview and restored scroll, local autosave, no map embed inline, editable end time/greeting/bio, instant mocked photo, and synced visibility.');
+  console.log('PASS: six viewports; visible live preview, compact phone layout, collapsible canvas, horizontal shortcuts, local autosave, no map embed inline, editable end time/greeting/bio, instant mocked photo, and synced visibility.');
 } finally {
   await browser.close();
 }

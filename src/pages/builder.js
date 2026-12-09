@@ -50,23 +50,29 @@ async function renderBuilderWorkspace(invitationId) {
   renderPage(
     `
     <style>${builderCss}</style>
-    <div class="builder" data-builder data-mobile-pane="edit">
+    <div class="builder" data-builder data-mobile-preview="shown">
       <header class="builder__top">
         <a href="/" data-link class="builder__logo">ENVEELY</a>
         <span class="builder__title">${escapeHtml(invitationTitle(draft))}</span>
         <span class="builder__save" data-save-status role="status" aria-live="polite">Tersimpan</span>${pending.length ? '<button type="button" class="btn btn--ghost btn--sm" data-retry-media>Coba unggah lagi</button>' : ''}
         <div class="builder__top-actions">
-          <button type="button" class="btn btn--ghost btn--sm" data-act="preview">${icon('eye',{size:16})} Pratinjau penuh</button>
-          <button type="button" class="btn btn--primary btn--sm" data-act="publish">${icon('send',{size:16})} Publikasikan</button>
-        </div><div class="editor-mobile-switch" role="group" aria-label="Tampilan editor"><button type="button" data-mobile-pane-button="edit" class="is-active" aria-pressed="true">${icon('edit',{size:15})} Edit isi</button><button type="button" data-mobile-pane-button="preview" aria-pressed="false">${icon('eye',{size:15})} Lihat hasil</button></div>
+          <button type="button" class="btn btn--ghost btn--sm" data-act="preview" aria-label="Pratinjau penuh" title="Pratinjau penuh">${icon('external',{size:14})}<span>Pratinjau penuh</span></button>
+          <button type="button" class="btn btn--primary btn--sm" data-act="publish" aria-label="Publikasikan">${icon('send',{size:14})} Publikasikan</button>
+        </div>
       </header>
 
       <aside class="builder__nav" data-nav aria-label="Bagian undangan"></aside>
 
-      <div class="builder__canvas-wrap" role="region" aria-label="Kanvas undangan">
-        <p class="builder__preview-note" data-preview-note role="status" hidden></p>
-        <div class="builder__canvas" data-canvas></div>
-      </div>
+      <section class="builder__preview" aria-label="Pratinjau editor">
+        <div class="builder__preview-bar">
+          <span>${icon('eye',{size:13})} Pratinjau langsung</span>
+          <button type="button" class="builder__preview-toggle" data-preview-toggle aria-controls="editor-live-canvas" aria-expanded="true">Sembunyikan</button>
+        </div>
+        <div class="builder__canvas-wrap" id="editor-live-canvas" role="region" aria-label="Kanvas undangan" tabindex="0">
+          <p class="builder__preview-note" data-preview-note role="status" hidden></p>
+          <div class="builder__canvas" data-canvas></div>
+        </div>
+      </section>
 
       <aside class="builder__props" data-props></aside>
     </div>
@@ -86,46 +92,51 @@ async function renderBuilderWorkspace(invitationId) {
       const scroller = rootEl.querySelector('.builder__canvas-wrap');
       const previewNote = rootEl.querySelector('[data-preview-note]');
       const mobile = matchMedia('(max-width: 900px)');
-      const paneButtons = [...rootEl.querySelectorAll('[data-mobile-pane-button]')];
-      let editScroll = 0;
-      let viewFrame = 0;
+      const previewToggle = rootEl.querySelector('[data-preview-toggle]');
+      const visualViewport = window.visualViewport;
       let previewTimer = null;
       let previewDirty = true;
       let previewSections = new Map();
 
       function canvasVisible() {
-        return !mobile.matches || rootEl.dataset.mobilePane === 'preview';
+        return !mobile.matches || rootEl.dataset.mobilePreview === 'shown';
       }
 
-      function switchPane(pane) {
-        if (!mobile.matches || pane === rootEl.dataset.mobilePane) return;
-        if (pane === 'preview') editScroll = window.scrollY;
-        rootEl.dataset.mobilePane = pane;
-        for (const button of paneButtons) {
-          const active = button.dataset.mobilePaneButton === pane;
-          button.classList.toggle('is-active', active);
-          button.setAttribute('aria-pressed', String(active));
+      previewToggle.addEventListener('click', () => {
+        const show = !canvasVisible();
+        rootEl.dataset.mobilePreview = show ? 'shown' : 'hidden';
+        previewToggle.setAttribute('aria-expanded', String(show));
+        previewToggle.textContent = show ? 'Sembunyikan' : 'Tampilkan';
+        if (show) {
+          paintCanvas({ flush: true });
+          revealSection(state.selectedSection);
+          syncCountdown();
+        } else {
+          clearTimeout(previewTimer);
+          clearCountdowns();
         }
-        cancelAnimationFrame(viewFrame);
-        viewFrame = requestAnimationFrame(() => {
-          if (pane === 'preview') {
-            paintCanvas({ flush: true });
-            window.scrollTo(0, 0);
-            alignSectionShortcut();
-            revealSection(state.selectedSection);
-          } else {
-            window.scrollTo(0, editScroll);
-          }
-        });
+      });
+
+      function fitEditor() {
+        // Mobile keyboards resize the visual viewport on browsers where dvh does not.
+        const height = mobile.matches && visualViewport?.scale === 1
+          ? Math.round(visualViewport.height) + 'px' : '';
+        if (rootEl.style.getPropertyValue('--editor-height') !== height) {
+          rootEl.style.setProperty('--editor-height', height);
+        }
       }
-      paneButtons.forEach(button => button.addEventListener('click', () => switchPane(button.dataset.mobilePaneButton)));
       const handleResize = () => {
+        fitEditor();
+        previewDirty = true;
         if (canvasVisible()) {
           paintCanvas({ flush: true });
           revealSection(state.selectedSection);
+          syncCountdown();
         }
       };
+      fitEditor();
       mobile.addEventListener('change', handleResize);
+      visualViewport?.addEventListener('resize', fitEditor);
       const saveStatus = rootEl.querySelector('[data-save-status]');
 
       rootEl.querySelector('[data-retry-media]')?.addEventListener('click',async event=>{
@@ -184,8 +195,8 @@ async function renderBuilderWorkspace(invitationId) {
       const pageHide = () => saveDraft(state.draft); window.addEventListener('pagehide',pageHide);
       document.addEventListener('env:navigate', () => {
         clearTimeout(saveTimer); clearTimeout(cloudTimer); clearTimeout(previewTimer);
-        cancelAnimationFrame(viewFrame);
         mobile.removeEventListener('change', handleResize);
+        visualViewport?.removeEventListener('resize', fitEditor);
         clearCountdowns();
         if (state.draft._dirty || saveTimer || cloudTimer) { saveDraft(state.draft); retrySave(); }
         window.removeEventListener('online', retrySave);
@@ -229,7 +240,7 @@ async function renderBuilderWorkspace(invitationId) {
           toggle.title = enabled ? 'Sembunyikan bagian' : 'Tampilkan bagian';
           if (toggle.dataset.enabled !== String(enabled)) {
             toggle.dataset.enabled = String(enabled);
-            toggle.innerHTML = icon(enabled ? 'eye' : 'plus', { size: 16 });
+            toggle.innerHTML = icon(enabled ? 'eye' : 'plus', { size: 13 });
           }
         }
         const assist = nav.querySelector('[data-act="assist"]');
@@ -251,6 +262,10 @@ async function renderBuilderWorkspace(invitationId) {
       }
 
       let clearCountdowns = () => {};
+      function syncCountdown() {
+        clearCountdowns();
+        clearCountdowns = canvasVisible() ? startCountdowns(canvas) : () => {};
+      }
       const sectionNode = id => [...canvas.querySelectorAll('.sec[data-section]')].find(node => node.dataset.section === id);
       const sectionOffset = node => node.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
       wireCopyButtons(canvas);
@@ -268,7 +283,9 @@ async function renderBuilderWorkspace(invitationId) {
           .find(node => node.getBoundingClientRect().bottom > scroller.getBoundingClientRect().top + 18);
         const previousOffset = anchor && sectionOffset(anchor);
         const next = document.createElement('template');
-        next.innerHTML = renderInvitation(editorPreviewDraft(state.draft, { inline: true }));
+        next.innerHTML = renderInvitation(editorPreviewDraft(state.draft, { inline: true }), {
+          onlySection: mobile.matches ? state.selectedSection : null,
+        });
         const desired = next.content.querySelector('.inv');
         if (!desired) {
           clearCountdowns();
@@ -307,7 +324,7 @@ async function renderBuilderWorkspace(invitationId) {
           countdownChanged = true;
         }
         previewSections = nextSections;
-        if (countdownChanged) { clearCountdowns(); clearCountdowns = startCountdowns(canvas); }
+        if (countdownChanged) syncCountdown();
         const sameAnchor = anchor && sectionNode(anchor.dataset.section);
         if (sameAnchor) scroller.scrollTop += sectionOffset(sameAnchor) - previousOffset;
         paintSelection();
@@ -319,14 +336,21 @@ async function renderBuilderWorkspace(invitationId) {
         const message = section && !sectionIsVisible(state.draft, section) ? `${sectionLabel(section.id)} tidak ditampilkan di undangan.`
           : state.selectedSection === 'music' ? 'Musik bisa dicoba di Pratinjau penuh.'
           : !previewSections.has(state.selectedSection) ? 'Bagian ini tidak memiliki tampilan tersendiri.' : '';
-        previewNote.textContent = message;
+        if (previewNote.textContent !== message) previewNote.textContent = message;
         previewNote.hidden = !message;
       }
 
       function revealSection(id) {
         paintSelection();
         const node = sectionNode(id);
-        if (node && canvasVisible()) scroller.scrollTo({ top: Math.max(0, scroller.scrollTop + sectionOffset(node) - 12), behavior: 'instant' });
+        if (!canvasVisible()) return;
+        if (!node) { scroller.scrollTop = 0; return; }
+        // Start near the name/title instead of a tall decorative lead-in on small screens.
+        const subject = mobile.matches && node.querySelector(id === 'cover' ? '.cover__names'
+          : id === 'event' ? '.event-card__info h3' : 'h2');
+        const target = subject || node;
+        const inset = subject ? 18 : 12;
+        scroller.scrollTo({ top: Math.max(0, scroller.scrollTop + sectionOffset(target) - inset), behavior: 'instant' });
       }
 
       function paintProps() {
@@ -336,7 +360,7 @@ async function renderBuilderWorkspace(invitationId) {
         const enabled = activeSection && sectionIsVisible(state.draft, activeSection);
         const toggleable = activeSection && (getSectionDef(id)?.flexibility !== 'required' || !enabled);
         const mobileToggle = toggleable ? `<button type="button" class="bnav__toggle bnav__toggle--mobile" data-panel-toggle aria-pressed="${enabled}" aria-label="${escapeAttr(`Tampilkan ${sectionLabel(id)} di undangan`)}">${enabled ? 'Tampil' : 'Tidak tampil'}</button>` : '';
-        const heading = propsHeader(icon(({cover:'mail',couple:'users',event:'calendar',gallery:'image',rsvp:'chat',gift:'gift',music:'music',story:'edit',closing:'send'})[id] || 'layers', { size: 20 }), title, mobileToggle);
+        const heading = propsHeader(icon(({cover:'mail',couple:'users',event:'calendar',gallery:'image',rsvp:'chat',gift:'gift',music:'music',story:'edit',closing:'send'})[id] || 'layers', { size: 14 }), title, mobileToggle);
         props.innerHTML = heading + propsFor(state);
         const redundantTitle = props.querySelector('.bprops__group > .bprops__title');
         redundantTitle?.remove();
@@ -349,7 +373,6 @@ async function renderBuilderWorkspace(invitationId) {
         wireProps(props, state, { persist, paintCanvas, repaintProps: paintProps, refreshVisibilityControls });
         props.querySelectorAll('[data-editor-go]').forEach(button => button.addEventListener('click', () => {
           selectSection(button.dataset.editorGo, { focusControl: true });
-          if (mobile.matches) window.scrollTo(0, 0);
         }));
       }
 
@@ -378,6 +401,7 @@ async function renderBuilderWorkspace(invitationId) {
         if (!state.draft.sections.some(section => section.id === id)) return;
         if (state.selectedSection !== id) {
           state.selectedSection = id;
+          if (mobile.matches) previewDirty = true;
           paintNav({ align: true });
           paintProps();
           props.scrollTop = 0;
@@ -434,6 +458,7 @@ async function renderBuilderWorkspace(invitationId) {
 
       // initial paint
       paintNav(); paintCanvas({ flush: true }); paintProps();
+      revealSection(state.selectedSection);
     },
   );
 }

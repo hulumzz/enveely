@@ -43,9 +43,10 @@ export const DEFAULT_SECTIONS = [
 /**
  * Render a full invitation into an HTML string.
  * @param {object} invitation invitation document (content + design refs)
+ * @param {object} options editor-only render options
  * @returns {string} HTML
  */
-export function renderInvitation(invitation) {
+export function renderInvitation(invitation, { onlySection = null } = {}) {
   const content = invitation.content || {};
   const designRef = invitation.design || {};
   if(invitation.status==='published' && !validDesign(designRef))return '<p class="muted-inv">Desain undangan tidak valid.</p>';
@@ -68,7 +69,7 @@ export function renderInvitation(invitation) {
   const order = (invitation.sections?.length
     ? invitation.sections.filter((s) => s.enabled !== false).map((s) => s.id)
     : DEFAULT_SECTIONS
-  ).filter((id) => SECTION_RENDERERS[id] && !(ctx.liteMode && id === 'map'));
+  ).filter((id) => SECTION_RENDERERS[id] && (!ctx.editorMode || !onlySection || id === onlySection) && !(ctx.liteMode && id === 'map'));
 
   const body = order.map((id) => {
     const html = SECTION_RENDERERS[id](ctx);
@@ -87,9 +88,10 @@ export function renderInvitation(invitation) {
   }).join('\n');
 
   // Floating controls & modals
-  const music = ctx.liteMode ? '' : S.renderMusic(ctx);
-  const bottomNav = ctx.liteMode ? '' : S.renderBottomNav(ctx);
-  const lightbox = ctx.liteMode ? '' : S.renderLightbox();
+  const staticPreview = ctx.liteMode || ctx.editorMode;
+  const music = staticPreview ? '' : S.renderMusic(ctx);
+  const bottomNav = staticPreview ? '' : S.renderBottomNav(ctx);
+  const lightbox = staticPreview ? '' : S.renderLightbox();
 
   return `
   <article class="inv inv--${design.templateId} ${design.variantId ? `inv--v-${design.variantId}` : ''}"
@@ -135,7 +137,7 @@ function emptySection(id) {
     video: 'Video',
   };
   const hints = {
-    gallery: 'Tambahkan foto dari panel Galeri di kanan.',
+    gallery: 'Tambahkan foto di Galeri.',
     map: 'Isi venue & alamat pada salah satu acara.',
     gift: 'Aktifkan dan isi rekening hadiah dari panel Hadiah.',
     story: 'Tambahkan momen berharga kalian.',
