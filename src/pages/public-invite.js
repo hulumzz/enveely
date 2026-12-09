@@ -10,6 +10,7 @@ import { renderInvitation } from '../engine/renderer.js';
 import { attachInvitationInteractions } from '../engine/interactions.js';
 import { initInvitationMusic, stopInvitationMusic } from '../engine/music.js';
 import { initInvitationMotion } from '../engine/motion.js';
+import { carryAmoraBranches, AMORA_OPENING_MS } from '../engine/amora-opening.js';
 import { esc, invT } from '../core/format.js';
 import { stopAllVideos } from '../engine/media.js';
 
@@ -120,18 +121,21 @@ export async function renderPublicInvitation({ id }, query = new URLSearchParams
             gate.style.setProperty('--amora-flight-start', style.opacity);
             gate.style.setProperty('--amora-flight-from', style.transform === 'none' ? 'scale(1.06)' : style.transform);
           }
+          const branches = carryAmoraBranches(gate, landing);
           const cleanup = () => {
             clearTimeout(fallback);
             gate.removeEventListener('animationend', onEnd);
-            document.removeEventListener('env:navigate', cleanup);
+            document.removeEventListener('env:navigate', onNavigate);
           };
-          const complete = () => { cleanup(); finish(); };
+          const complete = () => { cleanup(); branches?.finish(); finish(); };
+          const onNavigate = () => { cleanup(); branches?.finish(false); };
           const onEnd = event => {
             if (event.target === gate && event.animationName === 'amora-gate-recede') complete();
           };
-          const fallback = setTimeout(complete, 1700);
+          const fallback = setTimeout(complete, AMORA_OPENING_MS + 240);
           gate.addEventListener('animationend', onEnd);
-          document.addEventListener('env:navigate', cleanup, { once: true });
+          document.addEventListener('env:navigate', onNavigate, { once: true });
+          gate.style.setProperty('--amora-flight', `${AMORA_OPENING_MS}ms`);
           gate.classList.add('is-amora-travelling');
           body.classList.add('is-amora-arriving');
         } else {
