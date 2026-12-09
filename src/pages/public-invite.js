@@ -10,6 +10,7 @@ import { renderInvitation } from '../engine/renderer.js';
 import { attachInvitationInteractions } from '../engine/interactions.js';
 import { initInvitationMusic, stopInvitationMusic } from '../engine/music.js';
 import { initInvitationMotion } from '../engine/motion.js';
+import { carryAmoraBranches, AMORA_OPENING_MS } from '../engine/amora-opening.js';
 import { esc, invT } from '../core/format.js';
 import { stopAllVideos } from '../engine/media.js';
 
@@ -65,7 +66,7 @@ export async function renderPublicInvitation({ id }, query = new URLSearchParams
         <p class="invite-gate__date">${esc(shortDate(invitation.content?.weddingDate))}</p>
         <button type="button" class="btn-inv invite-gate__btn" data-open-invite>${esc(invT(invitation.locale || 'id', 'open'))}</button>`}
       </div>
-      <div class="invite-body ${isSerena ? 'invite-body--serena' : isPusaka ? 'invite-body--pusaka' : isMayura ? 'invite-body--mayura' : isBlocka ? 'invite-body--blocka' : isMeadow ? 'invite-body--meadow' : ''}" data-invite-body aria-hidden="true" inert></div>
+      <div class="invite-body ${isAmora ? 'invite-body--amora' : isSerena ? 'invite-body--serena' : isPusaka ? 'invite-body--pusaka' : isMayura ? 'invite-body--mayura' : isBlocka ? 'invite-body--blocka' : isMeadow ? 'invite-body--meadow' : ''}" data-invite-body aria-hidden="true" inert></div>
     </div>
     `,
     (rootEl) => {
@@ -89,16 +90,57 @@ export async function renderPublicInvitation({ id }, query = new URLSearchParams
         event.preventDefault();
         if (gate.classList.contains('is-leaving')) return;
         gate.classList.add('is-leaving');
-        setTimeout(() => {
+        const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const landing = body.querySelector('.sec--cover')?.nextElementSibling;
+        const positionLanding = () => {
+          body.querySelector('.inv')?.classList.add('is-opened');
+          landing?.scrollIntoView({ behavior: 'instant', block: 'start' });
+        };
+        const finish = () => {
           clearGateMotion?.();
           gate.remove();
           body.removeAttribute('aria-hidden');
           body.inert = false;
-          if (hasDesignGate) {
-            body.querySelector('.inv')?.classList.add('is-opened');
-            body.querySelector('.sec--cover')?.nextElementSibling?.scrollIntoView({ behavior: 'instant', block: 'start' });
+          if (!hasDesignGate) return;
+          if (!body.classList.contains('is-amora-staged')) positionLanding();
+          body.classList.remove('is-amora-staged');
+          if (isAmora && landing) {
+            landing.setAttribute('tabindex', '-1');
+            landing.focus({ preventScroll: true });
           }
-        }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : isSerena ? 1400 : isMeadow ? 1250 : isBlocka ? 1100 : isMayura ? 1200 : isPusaka ? 1150 : isNusantara ? 900 : isLumiere ? 950 : isElysian ? 1000 : 650);
+        };
+
+        if (isAmora && !reduceMotion) {
+          // Pre-position the content while the camera layer is still opaque.
+          // Do not scroll, reflow, or swap scenes halfway through the animation.
+          body.classList.add('is-amora-staged');
+          positionLanding();
+          const garden = gate.querySelector('.amora-scene__garden');
+          if (garden) {
+            const style = getComputedStyle(garden);
+            gate.style.setProperty('--amora-flight-start', style.opacity);
+            gate.style.setProperty('--amora-flight-from', style.transform === 'none' ? 'scale(1.06)' : style.transform);
+          }
+          const branches = carryAmoraBranches(gate, landing);
+          const cleanup = () => {
+            clearTimeout(fallback);
+            gate.removeEventListener('animationend', onEnd);
+            document.removeEventListener('env:navigate', onNavigate);
+          };
+          const complete = () => { cleanup(); branches?.finish(); finish(); };
+          const onNavigate = () => { cleanup(); branches?.finish(false); };
+          const onEnd = event => {
+            if (event.target === gate && event.animationName === 'amora-gate-recede') complete();
+          };
+          const fallback = setTimeout(complete, AMORA_OPENING_MS + 240);
+          gate.addEventListener('animationend', onEnd);
+          document.addEventListener('env:navigate', onNavigate, { once: true });
+          gate.style.setProperty('--amora-flight', `${AMORA_OPENING_MS}ms`);
+          gate.classList.add('is-amora-travelling');
+          body.classList.add('is-amora-arriving');
+        } else {
+          setTimeout(finish, reduceMotion ? 0 : isSerena ? 1400 : isMeadow ? 1250 : isBlocka ? 1100 : isMayura ? 1200 : isPusaka ? 1150 : isNusantara ? 900 : isLumiere ? 950 : isElysian ? 1000 : 650);
+        }
         document.dispatchEvent(new CustomEvent('env:gate-opened'));
       });
 

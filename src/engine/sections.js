@@ -9,6 +9,7 @@ import { ornamentSvg, cornerOrnament, dividerOrnament } from '../data/ornaments.
 import { ceremonialSeal } from '../data/nusantara-art.js';
 import { coutureSeal } from '../data/elysian-art.js';
 import { royalCrown } from '../data/serena-art.js';
+import { icon } from '../core/icons.js';
 
 const AMP = '&amp;'; // renders as "&" between couple names
 
@@ -297,7 +298,7 @@ export function renderEvents(ctx) {
   <section class="sec sec--events" data-section="event" data-layout="${esc(design.layouts.events)}" id="event">
     <header class="sec-head">
       <h2>${esc(invT(ctx.locale, 'eventsTitle'))}</h2>
-      <p class="sec-sub">${esc(events.map((e) => e.title).join(' · '))}</p>
+      ${design.templateId === 'amora' ? '' : `<p class="sec-sub">${esc(events.map((e) => e.title).join(' · '))}</p>`}
     </header>
     <div class="events__list">
       ${events.map((ev) => eventCard(ev, ctx)).join('')}
@@ -371,8 +372,9 @@ export function renderStory(ctx) {
   const items = c.story || [];
   if (!items.length) return '';
   const div = dividerOrnament(design.ornamentSet);
+  const backdrop = design.templateId === 'amora' && c.storyBackgroundImage;
   return `
-  <section class="sec sec--story" data-section="story" data-layout="${esc(design.layouts.story)}">
+  <section class="sec sec--story${backdrop ? ' sec--story-with-photo' : ''}" data-section="story" data-layout="${esc(design.layouts.story)}">
     <header class="sec-head"><h2>${esc(invT(ctx.locale, 'storyTitle'))}</h2></header>
     <ol class="story__list">
       ${items.map((s) => `
