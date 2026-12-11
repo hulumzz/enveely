@@ -11,3 +11,9 @@ Uji tampilan pada undangan contoh dengan fixture yang sama, agar perbedaan layou
 Perbaikan bersama: sampul tidak tersisa sebagai strip di atas sambutan; kontras teks kartu acara ditetapkan eksplisit; judul acara tidak diduplikasi; tombol peta setidaknya 44 px; dekorasi Acara, Lokasi, Info, RSVP, Hadiah, dan Ucapan diturunkan. Galeri Mayura menerima tombol foto, tombol panah keyboard, dan gesture geser. Tata letak konten serta pengisian dari editor tetap mengikuti data undangan.
 
 Pada demo, perpindahan merak diuji mengacu pada node yang sama, termasuk pengembalian fokus ke sambutan. Navigasi Acara, galeri (tombol, keyboard dan Escape), serta RSVP demo dites pada ketiga varian. RSVP demo tidak dikirim. Pengujian memakai Chromium, bukan perangkat fisik. Tidak ada verifikasi kirim RSVP nyata, saldo hadiah, atau Maps produksi. Pusaka, Amora, dan editor tidak termasuk patch.
+
+## Revisi gerak setelah review
+
+- Sampul dibuka lewat tepi tirai yang melengkung mengikuti arah tarikan merak. Jade membuka ke atas, Garnet menyerong, dan Pearl membuka menyamping. Sambutan muncul sambil bingkai terisi.
+- Ilustrasi yang sudah ada dipakai di titik awal dan pendaratan. Siluet SVG bersayap dan ekor terpisah mengisi fase terbang. Gerak merak berikutnya dikendalikan posisi scroll, jadi pengguna bisa berbalik arah tanpa memicu animasi baru.
+- Isi muncul sekali saat mendekati layar, dengan jeda pendek per kelompok. Form RSVP dan ucapan tetap langsung tersedia. Reduced motion menampilkan isi tanpa flyover atau reveal.

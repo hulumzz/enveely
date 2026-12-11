@@ -247,8 +247,6 @@
   .inv--mayura.my-motion .my-entry--partner .my-bird-idle { animation-delay:-5s; }
   .inv--mayura.my-motion .my-in-view :is(.my-bird-idle,.my-canopy-idle,.my-quill,.my-fireflies i) { animation-play-state:running; }
   .inv--mayura.my-motion.is-motion-paused :is(.my-bird-idle,.my-canopy-idle,.my-quill,.my-fireflies i) { animation-play-state:paused; }
-  .inv--mayura .my-reveal { transition:opacity 1000ms ease var(--my-delay,0ms),translate 1200ms cubic-bezier(.2,.7,.25,1) var(--my-delay,0ms); }
-  .inv--mayura .my-pending { opacity:0; translate:0 26px; }
 }
 @keyframes my-bird-breathe { from { rotate:-1deg; translate:0 0; } to { rotate:1deg; translate:0 -7px; } }
 @keyframes my-canopy-sway { from { rotate:-1deg; } to { rotate:1.3deg; } }
@@ -367,45 +365,50 @@
   .inv.inv--v-mayura-pearl .cover__body--aviary { gap:0 10px; }
 }
 
-/* Cover-to-welcome: the paper leaves; the actual original bird stays. */
-.invite-body--mayura.is-mayura-staged { visibility:visible; }
+/* Shared opening/scroll layer: only the decorative bird crosses sections. */
+.invite-body--mayura.is-mayura-staged[aria-hidden=true] { visibility:visible; max-height:none; overflow:visible; }
 .invite-body--mayura[aria-hidden=true] :is(.inv-nav,.music-float) { visibility:hidden; }
-.invite-gate--mayura.is-mayura-sweeping { pointer-events:none; overflow:hidden; animation-duration:var(--my-opening-ms); animation-timing-function:cubic-bezier(.5,.04,.2,1); animation-fill-mode:both; }
-.invite-gate--mayura.is-mayura-sweeping.my-sweep-jade { animation-name:my-sweep-jade; }
-.invite-gate--mayura.is-mayura-sweeping.my-sweep-garnet { animation-name:my-sweep-garnet; }
-.invite-gate--mayura.is-mayura-sweeping.my-sweep-pearl { animation-name:my-sweep-pearl; }
-.my-opening-bridge { position:fixed; inset:0; z-index:9999; overflow:hidden; pointer-events:none; }
-.my-opening-bridge > img { display:block; margin:0; max-width:none; object-fit:contain; }
+.invite-gate--mayura.is-mayura-sweeping { pointer-events:none; overflow:hidden; opacity:1; transform:none; overscroll-behavior:contain; }
+.my-opening-bridge,.my-scroll-bridge { position:fixed; overflow:hidden; pointer-events:none; }
+.my-opening-bridge { inset:0; z-index:121; }
+.my-scroll-bridge { z-index:4; }
+.my-scroll-bridge[hidden] { display:none; }
+.my-curtain-ink { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; fill:none; stroke:#e4c589; stroke-width:1.5; }
+.my-curtain-ink [data-cord] { stroke-width:1; }
+.my-flight-sprite { display:block; position:absolute; inset:0 auto auto 0; will-change:transform; }
+.my-flight-sprite > :is(img,svg) { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; object-fit:contain; }
+.my-flight-wing { transform-origin:103px 93px; transform:rotate(var(--my-wing,0deg)); }
+.my-flight-tail { transform-origin:102px 97px; transform:rotate(var(--my-tail,0deg)); }
+.my-in-flight { visibility:hidden !important; }
 .public-invite .inv.inv--mayura .my-landing { scroll-margin-top:0; }
 .inv.inv--mayura .sec--welcome:focus { outline:none; }
-@keyframes my-sweep-jade { from { clip-path:inset(0); } to { clip-path:inset(0 0 100% 0 round 0 0 46% 46%); } }
-@keyframes my-sweep-garnet { from { clip-path:ellipse(85% 80% at 50% 37%); } to { clip-path:ellipse(0% 0% at 50% 22%); } }
-@keyframes my-sweep-pearl { from { clip-path:inset(0); } to { clip-path:inset(0 100% 0 0 round 0 16% 36% 0); } }
-@keyframes my-welcome-line { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
-@keyframes my-crown-arrival { from { rotate:-9deg; scale:.75; opacity:0; } to { rotate:0deg; scale:1; opacity:.25; } }
+.invite-body--mayura.is-mayura-arriving .my-landing > :is(.welcome__text,.welcome__host) { opacity:0; }
 @keyframes my-salute { from { rotate:-1.2deg; translate:0 0; } to { rotate:1deg; translate:0 -5px; } }
 @keyframes my-porcelain { from { rotate:0deg; translate:0 0; } to { rotate:.7deg; translate:0 -4px; } }
 @media(prefers-reduced-motion:no-preference) {
-  .inv.inv--mayura .my-reveal { transition:opacity 420ms ease,translate 620ms cubic-bezier(.2,.7,.25,1); }
-  .inv.inv--mayura .my-pending { opacity:0; translate:0 14px; }
-  .inv.inv--mayura .my-fan--crown { transform:translateX(-50%); translate:none; }
-  .invite-body--mayura.is-mayura-arriving .my-landing > :is(.welcome__text,.welcome__host) { animation:my-welcome-line 540ms cubic-bezier(.15,.72,.25,1) both; animation-delay:calc(var(--my-opening-ms) - 850ms); }
-  .invite-body--mayura.is-mayura-arriving .my-landing > .welcome__host { animation-delay:calc(var(--my-opening-ms) - 560ms); }
-  .invite-body--mayura.is-mayura-arriving .my-landing .my-fan--crown { animation:my-crown-arrival 850ms ease .20s both; }
-  .inv.inv--mayura .my-inline-arrival > :is(.welcome__text,.welcome__host) { animation:my-welcome-line 420ms ease both; }
+  .inv.inv--mayura .my-reveal { transition:opacity 460ms ease var(--my-delay,0ms),translate 740ms cubic-bezier(.18,.7,.3,1) var(--my-delay,0ms); }
+  .inv.inv--mayura.my-motion .my-roost-hidden:not(.sec--cover) [data-my-primary] { visibility:hidden; }
+  .inv.inv--mayura .my-pending { opacity:0; translate:var(--my-reveal-x,0px) 18px; }
+  .inv.inv--mayura .my-pending:focus-within,.inv.inv--mayura .my-pending:focus { opacity:1; translate:none; transition:none; }
+  .inv.inv--mayura :is(.story__item,.gallery__item):nth-child(2n) { --my-reveal-x:11px; }
+  .inv.inv--mayura :is(.story__item,.gallery__item):nth-child(2n+1) { --my-reveal-x:-11px; }
   .inv.inv--v-mayura-garnet.my-motion .my-bird-idle { animation-name:my-salute; animation-duration:6.5s; }
   .inv.inv--v-mayura-pearl.my-motion .my-bird-idle { animation-name:my-porcelain; animation-duration:11.5s; }
-  .inv.inv--mayura .my-landing :is(.my-bird-idle,.my-canopy-idle) { animation-play-state:paused; }
-  .inv.inv--mayura .my-landing .my-entry--bird { transition:none; }
-  .inv.inv--mayura .my-landing .my-entry--bird :is(.my-bird-idle) { animation:none; }
+  .inv.inv--mayura .my-fan--crown { transform:translateX(-50%); translate:none; }
+  .inv.inv--mayura.my-motion .my-landing .my-entry--bird { translate:none; transition:none; }
+  .inv.inv--mayura.my-motion .my-landing .my-bird-idle { animation:none; }
+  .inv.inv--mayura.my-motion .my-landing .my-canopy-idle { animation-play-state:paused; }
+  .inv.inv--mayura.my-motion .sec:not(.sec--cover,.sec--welcome,.sec--closing) .my-entry--bird {
+    top:0; bottom:auto; translate:0 var(--my-bird-track,48px); transition:none;
+  }
 }
-.invite-body--mayura.is-mayura-staged[aria-hidden=true] { max-height:none; overflow:visible; }
-.inv.inv--mayura.my-motion .my-landing .my-entry--bird {
-  opacity:.77; translate:0 0; transition:none;
+.inv.inv--mayura .sec:not(.sec--cover,.sec--welcome,.sec--closing) .my-entry--bird {
+  left:max(-4%,calc(50% - 530px)); right:auto; width:clamp(52px,16cqi,125px); opacity:.52;
 }
-.invite-gate--mayura.is-mayura-sweeping { opacity:1; transform:none; }
-.invite-gate--mayura.is-mayura-sweeping .cover__body { opacity:1; translate:none; transition:none; }
-.invite-gate--mayura.is-mayura-sweeping .inv.inv--mayura .my-entry--partner { opacity:.7; translate:none; }
+.inv.inv--mayura .sec:nth-of-type(2n):not(.sec--cover,.sec--welcome,.sec--closing) .my-entry--bird {
+  right:max(-4%,calc(50% - 530px)); left:auto;
+}
+.inv.inv--mayura .my-scene--quiet .my-entry--bird { opacity:.22; width:clamp(42px,12cqi,86px); }
 .inv.inv--mayura .my-gallery-tools { display:grid; grid-template-columns:44px 1fr 44px; gap:8px; align-items:center; max-width:380px; margin:10px auto 0; text-align:center; color:var(--my-panel); font-variant-numeric:tabular-nums; }
 .inv.inv--mayura .my-gallery-tools[hidden] { display:none; }
 .inv.inv--mayura .my-gallery-tools button { display:grid; place-items:center; min-width:44px; min-height:44px; border:1px solid var(--my-panel); border-radius:50%; background:var(--my-ink); color:var(--my-panel); font-size:1.4rem; }
@@ -424,6 +427,3 @@
 }
 .inv.inv--v-mayura-pearl .sec--welcome .my-entry--bird { right:max(-1%,calc(50% - 500px)); }
 .inv.inv--mayura .gallery__item img { object-position:50% 29%; }
-@media(prefers-reduced-motion:no-preference) {
-  .invite-gate--mayura.my-sweep-garnet .my-fan--crown { rotate:7deg; scale:1.18; transition:rotate 750ms ease,scale 650ms ease; }
-}

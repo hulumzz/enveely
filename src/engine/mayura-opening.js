@@ -1,82 +1,116 @@
-// Keep the original illustrated bird in view while the stationery opens.
+import { ease, unit, measureBird, flightSprite } from './mayura-flight.js';
+
 const stories = {
-  jade: { duration: 1280, bend: .34, lift: 35, turn: -4, sweep: 'my-sweep-jade' },
-  garnet: { duration: 1460, bend: .46, lift: 62, turn: 3, sweep: 'my-sweep-garnet' },
-  pearl: { duration: 1170, bend: .32, lift: 18, turn: -2, sweep: 'my-sweep-pearl' },
+  jade: { duration: 1980, lift: 100, direction: 'up', reach: .31, drift: .27 },
+  garnet: { duration: 2160, lift: 130, direction: 'diagonal', reach: .36, drift: .24 },
+  pearl: { duration: 1840, lift: 80, direction: 'left', reach: .29, drift: -.25 },
 };
+
+// A fabric edge that flexes toward the bird as it is pulled across the cover.
+// SVG seam/cord, clip geometry and flight use one clock so nothing overtakes it.
+function curtain(gate, scene, kind, p, tip) {
+  const rect = scene.rect;
+  const pull = ease((p - .14) / .59);
+  const w = rect.width, h = rect.height;
+  const up = kind === 'up' || kind === 'diagonal';
+  const limit = up ? h : w;
+  const across = up ? w : h;
+  const tension = Math.sin(Math.PI * pull);
+  const anchor = unit((up ? tip.x-rect.left : tip.y-rect.top)/across);
+  const edge = [];
+  for (let i=0; i<=16; i++) {
+    const q=i/16;
+    const bulge = Math.exp(-((q-anchor)**2)/.065);
+    const slant = kind === 'diagonal' ? (q-.5)*h*.19*tension : 0;
+    const e = limit*(1-pull) - tension*(limit*.12*bulge) + slant;
+    edge.push(up ? [q*across,e] : [e,q*across]);
+  }
+  const fold = up ? [[0,0],[w,0],...edge.reverse()] : [[0,0],...edge,[0,h]];
+  const coordinate = ([x,y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+  gate.style.clipPath = pull===0 ? '' : pull===1 ? 'inset(100%)' : `polygon(${fold.map(coordinate).join(',')})`;
+  const edgePoint = (i) => [edge[i][0]+rect.left,edge[i][1]+rect.top];
+  const [x,y] = edgePoint(Math.round((up ? 1-anchor : anchor)*16));
+  scene.seam.setAttribute('d', 'M' + edge.map(([u,v])=>`${(u+rect.left).toFixed(1)},${(v+rect.top).toFixed(1)}`).join(' L'));
+  scene.cord.setAttribute('d', `M${x},${y} Q${(x+tip.x)/2},${(y+tip.y)/2+16} ${tip.x},${tip.y}`);
+  scene.seam.style.opacity = tension * .82;
+  // The cord is visible only while there's a short, taut connection to the edge.
+  scene.cord.style.opacity = tension * ease((150 - Math.hypot(tip.x-x,tip.y-y))/75);
+}
+
 export function openMayura(gate, body, landing, finish) {
   const inv = gate.querySelector('.inv');
-  const kind = inv?.classList.contains('inv--v-mayura-garnet') ? 'garnet'
-    : inv?.classList.contains('inv--v-mayura-pearl') ? 'pearl' : 'jade';
-  const spec = stories[kind];
-  const original = gate.querySelector('[data-my-primary]');
-  const target = landing?.querySelector('[data-my-dock]') || landing?.querySelector('[data-my-primary]');
-  if (!inv || !landing || typeof gate.animate !== 'function') return false;
-
-  const from = original?.getBoundingClientRect();
-  body.classList.add('is-mayura-staged', 'is-mayura-arriving');
+  const source = gate.querySelector('[data-my-primary]');
+  const dock = landing?.querySelector('[data-my-dock]') || landing?.querySelector('[data-my-primary]');
+  if (!inv || !landing || !source || !dock || !source.naturalWidth) return false;
+  const spec = stories[inv.classList.contains('inv--v-mayura-garnet') ? 'garnet' : inv.classList.contains('inv--v-mayura-pearl') ? 'pearl' : 'jade'];
+  gate.classList.add('is-mayura-sweeping');
+  gate.setAttribute('aria-hidden','true');
+  gate.inert = true;
+  const a = measureBird(source);
+  const rect = gate.getBoundingClientRect();
+  body.classList.add('is-mayura-staged','is-mayura-arriving');
   landing.classList.add('my-landing');
   body.querySelector('.inv')?.classList.add('is-opened');
-  landing.scrollIntoView({ behavior: 'instant', block: 'start' });
-  const to = target?.getBoundingClientRect();
-  let flight, birdAnimation;
-  let settled = false;
-  if (from?.width && to?.width && original.complete && original.naturalWidth) {
-    const stored = original.style.cssText;
-    const size = to.width / from.width;
-    const dx = to.left - from.left;
-    const dy = to.top - from.top;
-    const opacityOf = el => Number(getComputedStyle(el.closest('.my-entry')).opacity) || 1;
-    const a = opacityOf(original);
-    const b = opacityOf(target);
-    const bridge = document.createElement('div');
-    bridge.className = 'my-opening-bridge';
-    bridge.setAttribute('aria-hidden', 'true');
-    gate.after(bridge);
-    target.style.visibility = 'hidden';
-    original.style.cssText = `position:absolute;left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;transform-origin:0 0`;
-    bridge.append(original);
-    const flipped = getComputedStyle(target.closest('.my-bird-idle')).scale.startsWith('-');
-    const sx = flipped ? -size : size;
-    const finalX = flipped ? dx + to.width : dx;
-    birdAnimation = original.animate([
-      { transform:'translate(0,0) scale(1)', opacity:a },
-      { transform:`translate(${dx * spec.bend}px,${dy * .44 - spec.lift}px) scale(1.06) rotate(${spec.turn}deg)`, opacity:Math.max(a,b), offset:.43 },
-      { transform:`translate(${finalX}px,${dy}px) scale(${sx},${size})`, opacity:b },
-    ], {duration:spec.duration, easing:'cubic-bezier(.46,.04,.2,1)', fill:'both'});
-    flight = (commit) => {
-      birdAnimation.cancel();
-      if (commit && target.isConnected) {
-        original.style.cssText = stored;
-        target.replaceWith(original);
-      } else target.style.removeProperty('visibility');
-      bridge.remove();
-    };
-  }
-  gate.style.setProperty('--my-opening-ms', `${spec.duration}ms`);
-  body.style.setProperty('--my-opening-ms', `${spec.duration}ms`);
-  gate.classList.add('is-mayura-sweeping', spec.sweep);
+  landing.scrollIntoView({behavior:'instant',block:'start'});
+  const b = measureBird(dock);
+  const bridge = document.createElement('div');
+  bridge.className = 'my-opening-bridge';
+  bridge.setAttribute('aria-hidden','true');
+  bridge.innerHTML = '<svg class="my-curtain-ink" aria-hidden="true"><path data-seam/><path data-cord/></svg>';
+  gate.after(bridge);
+  const seam = bridge.querySelector('[data-seam]');
+  const cord = bridge.querySelector('[data-cord]');
+  const sprite = flightSprite(source, inv);
+  bridge.append(sprite.span);
+  source.classList.add('my-in-flight');
+  dock.classList.add('my-in-flight');
+  const reach = Math.min(rect.width*spec.reach, 230);
+  const carry = { ...a, x:a.x+Math.sign(spec.drift)*reach, y:Math.max(rect.top+rect.height*.21,a.y-Math.min(rect.height*.29,205)), w:a.w*.79,h:a.h*.79,opacity:Math.min(1,a.opacity+.1) };
+  const text = [...landing.querySelectorAll(':scope > .welcome__text,:scope > .welcome__host')];
+  const frames = [...landing.querySelectorAll('.my-canopy-idle,.my-fan svg')];
+  const width = innerWidth;
+  const preference = matchMedia('(prefers-reduced-motion: reduce)');
+  let id, done = false;
+  const since = performance.now();
 
-  const cleanup = () => {
-    clearTimeout(fallback);
-    gate.removeEventListener('animationend', end);
+  function tick(now) {
+    const p=unit((now-since)/spec.duration);
+    const tip=p<.53 ? sprite.paint(a,carry,p/.53,{lift:spec.lift,drift:spec.drift*reach,power:.12,clock:p})
+      : sprite.paint(carry,b,(p-.53)/.47,{lift:spec.lift*.45,drift:-spec.drift*reach/2,power:.10,clock:p});
+    // Keep the vector in flight through the apex (no illustration swap halfway).
+    const air=ease((p-.07)/.19)*ease((.96-p)/.20);
+    sprite.span.firstElementChild.style.opacity=1-air;
+    sprite.span.lastElementChild.style.opacity=air;
+    const beat=Math.sin(p*8*Math.PI);
+    sprite.span.style.setProperty('--my-wing',`${(-10+beat*40)*air}deg`);
+    sprite.span.style.setProperty('--my-tail',`${beat*8*air}deg`);
+    curtain(gate, {rect,seam,cord}, spec.direction, p, tip);
+    const arrival=ease((p-.38)/.44);
+    frames.forEach((el,i)=>{el.style.transform=`translate3d(${(1-arrival)*(i%2 ? 20 : -20)}px,${(1-arrival)*14}px,0) scale(${.94+arrival*.06})`;});
+    text.forEach((el,i)=>{const q=ease((p-.45-i*.10)/.32); el.style.opacity=q; el.style.transform=`translate3d(0,${(1-q)*15}px,0)`;});
+    if (p<1) id=requestAnimationFrame(tick); else settle(true);
+  }
+  function settle(commit) {
+    if (done) return;
+    done=true; cancelAnimationFrame(id); clearTimeout(failsafe);
+    window.removeEventListener('resize', resize); preference.removeEventListener('change', reduce);
     document.removeEventListener('env:navigate', navigate);
-    window.removeEventListener('resize', resize);
-  };
-  const settle = () => {
-    if (settled) return; settled = true;
-    cleanup(); flight?.(true); finish();
-    landing.setAttribute('tabindex','-1');
-    landing.focus({preventScroll:true});
-    body.classList.remove('is-mayura-arriving');
+    text.forEach(el=>{el.style.removeProperty('opacity');el.style.removeProperty('transform');});
+    frames.forEach(el=>el.style.removeProperty('transform'));
+    source.classList.remove('my-in-flight'); dock.classList.remove('my-in-flight');
+    if (commit && dock.isConnected) dock.replaceWith(source);
+    bridge.remove();
     landing.classList.remove('my-landing');
-  };
-  const end = event => { if (event.target === gate && event.animationName === spec.sweep) settle(); };
-  const navigate = () => { settled = true; cleanup(); flight?.(false); };
-  const resize = () => settle();
-  const fallback = setTimeout(settle, spec.duration + 180);
-  gate.addEventListener('animationend', end);
-  document.addEventListener('env:navigate', navigate, {once:true});
-  window.addEventListener('resize', resize, {once:true});
+    body.classList.remove('is-mayura-arriving');
+    if (commit) finish();
+  }
+  function resize() { if(Math.abs(innerWidth-width)>24) settle(true); }
+  function reduce() { if(preference.matches) settle(true); }
+  function navigate() { settle(false); }
+  window.addEventListener('resize',resize);
+  preference.addEventListener('change',reduce);
+  document.addEventListener('env:navigate',navigate,{once:true});
+  const failsafe=setTimeout(()=>settle(true),spec.duration+450);
+  tick(since);
   return true;
 }

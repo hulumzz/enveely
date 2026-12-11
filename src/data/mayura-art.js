@@ -8,13 +8,12 @@ const peacock = (kind, dock = false) => `<span class="my-entry my-entry--${kind}
 export function mayuraDecoration(section, variant) {
   const hero = section === 'cover' || section === 'closing';
   const welcome = section === 'welcome';
-  const showBird = hero || welcome || ['couple','quote','story','gallery'].includes(section);
   const quiet = QUIET_SECTIONS.has(section);
   return `<div class="my-scene ${hero ? 'my-scene--garden' : ''} ${quiet ? 'my-scene--quiet' : ''}" aria-hidden="true">
     <span class="my-inlay"></span><span class="my-lattice"></span>
     ${['tl','br'].map(pos => `<span class="my-entry my-canopy my-canopy--${pos}"><span class="my-canopy-idle"><img src="/art/mayura/canopy.webp" alt="" width="900" height="900" loading="eager" decoding="async"/></span></span>`).join('')}
     ${(variant === 'mayura-garnet' && (hero || welcome) ? ['crown'] : quiet ? ['tr'] : ['tr','bl']).map(pos => `<span class="my-entry my-fan my-fan--${pos}">${plumeFan()}</span>`).join('')}
-    ${showBird ? peacock('bird', welcome) : ''}
+    ${peacock('bird', welcome)}
     ${hero && variant === 'mayura-jade' ? peacock('partner') : ''}
     <span class="my-shimmer"></span>${quiet ? '' : '<span class="my-fireflies"><i></i><i></i><i></i></span>'}
   </div>`;

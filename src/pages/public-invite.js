@@ -88,8 +88,7 @@ export async function renderPublicInvitation({ id }, query = new URLSearchParams
       const openBtn = rootEl.querySelector('[data-open-invite]');
       openBtn?.addEventListener('click', (event) => {
         event.preventDefault();
-        if (gate.classList.contains('is-leaving')) return;
-        gate.classList.add('is-leaving');
+        if (gate.classList.contains('is-leaving') || gate.inert) return;
         const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
         const landing = body.querySelector('.sec--cover')?.nextElementSibling;
         const finish = () => {
@@ -108,6 +107,7 @@ export async function renderPublicInvitation({ id }, query = new URLSearchParams
           }
         };
         if (!isMayura || reduce || !openMayura(gate, body, landing, finish)) {
+          gate.classList.add('is-leaving');
           setTimeout(finish, reduce ? 0 : isSerena ? 1400 : isMeadow ? 1250 : isBlocka ? 1100 : isMayura ? 1200 : isPusaka ? 1150 : isNusantara ? 900 : isLumiere ? 950 : isElysian ? 1000 : 650);
         }
         document.dispatchEvent(new CustomEvent('env:gate-opened'));
