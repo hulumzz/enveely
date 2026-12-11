@@ -79,7 +79,7 @@ export function renderInvitation(invitation) {
       : design.templateId === 'serena' ? serenaDecoration(id)
       : design.templateId === 'meadow' ? meadowDecoration(id)
       : design.templateId === 'blocka' ? blockaDecoration(id)
-      : design.templateId === 'mayura' ? mayuraDecoration(id) : atelierDecoration(design, id);
+      : design.templateId === 'mayura' ? mayuraDecoration(id, design.variantId) : atelierDecoration(design, id);
     const sectionHtml = html || (ctx.draftMode ? emptySection(id) : '');
     const hasFrame = html || ['pusaka', 'mayura', 'blocka', 'meadow', 'serena'].includes(design.templateId);
     return sectionHtml ? sectionHtml.replace(/(<section\b[^>]*>)/, `$1${hasFrame ? decoration : ''}`) : '';

@@ -10,6 +10,7 @@ import { renderInvitation } from '../engine/renderer.js';
 import { attachInvitationInteractions } from '../engine/interactions.js';
 import { initInvitationMusic, stopInvitationMusic } from '../engine/music.js';
 import { initInvitationMotion } from '../engine/motion.js';
+import { openMayura } from '../engine/mayura-opening.js';
 import { esc, invT } from '../core/format.js';
 import { stopAllVideos } from '../engine/media.js';
 
@@ -89,16 +90,26 @@ export async function renderPublicInvitation({ id }, query = new URLSearchParams
         event.preventDefault();
         if (gate.classList.contains('is-leaving')) return;
         gate.classList.add('is-leaving');
-        setTimeout(() => {
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const landing = body.querySelector('.sec--cover')?.nextElementSibling;
+        const finish = () => {
           clearGateMotion?.();
           gate.remove();
           body.removeAttribute('aria-hidden');
           body.inert = false;
-          if (hasDesignGate) {
+          if (hasDesignGate && !body.classList.contains('is-mayura-staged')) {
             body.querySelector('.inv')?.classList.add('is-opened');
-            body.querySelector('.sec--cover')?.nextElementSibling?.scrollIntoView({ behavior: 'instant', block: 'start' });
+            landing?.scrollIntoView({ behavior: 'instant', block: 'start' });
           }
-        }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : isSerena ? 1400 : isMeadow ? 1250 : isBlocka ? 1100 : isMayura ? 1200 : isPusaka ? 1150 : isNusantara ? 900 : isLumiere ? 950 : isElysian ? 1000 : 650);
+          body.classList.remove('is-mayura-staged');
+          if (isMayura && landing) {
+            landing.setAttribute('tabindex','-1');
+            landing.focus({preventScroll:true});
+          }
+        };
+        if (!isMayura || reduce || !openMayura(gate, body, landing, finish)) {
+          setTimeout(finish, reduce ? 0 : isSerena ? 1400 : isMeadow ? 1250 : isBlocka ? 1100 : isMayura ? 1200 : isPusaka ? 1150 : isNusantara ? 900 : isLumiere ? 950 : isElysian ? 1000 : 650);
+        }
         document.dispatchEvent(new CustomEvent('env:gate-opened'));
       });
 

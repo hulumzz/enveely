@@ -297,7 +297,7 @@ export function renderEvents(ctx) {
   <section class="sec sec--events" data-section="event" data-layout="${esc(design.layouts.events)}" id="event">
     <header class="sec-head">
       <h2>${esc(invT(ctx.locale, 'eventsTitle'))}</h2>
-      <p class="sec-sub">${esc(events.map((e) => e.title).join(' · '))}</p>
+      ${design.templateId === 'mayura' ? '' : `<p class="sec-sub">${esc(events.map((e) => e.title).join(' · '))}</p>`}
     </header>
     <div class="events__list">
       ${events.map((ev) => eventCard(ev, ctx)).join('')}

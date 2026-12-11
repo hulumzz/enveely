@@ -4,7 +4,7 @@ export function initMayuraMotion(root, inv) {
   const scroller = root.closest('.device-frame__inner');
   const scrollTarget = scroller || window;
   const sections = [...inv.querySelectorAll('.sec')];
-  const nodes = [...inv.querySelectorAll('.sec-head,.welcome__text,.person,.quote__text,.event-card,.countdown__grid,.story__item,.gallery__item,.map__frame,.info__card,.rsvp__form,.gift__card,.wishes__form,.closing__names')];
+  const nodes = [...inv.querySelectorAll('.sec-head,.person,.story__item,.closing__names')];
   const active = new Set();
   let sceneObserver, revealObserver, frame = 0;
   function update() {
@@ -46,7 +46,7 @@ export function initMayuraMotion(root, inv) {
           entry.target.classList.remove('my-pending'); revealObserver.unobserve(entry.target);
         }
       }, { root: scroller, threshold: .06 });
-      nodes.forEach((node,i) => { node.classList.add('my-reveal','my-pending'); node.style.setProperty('--my-delay', `${i % 3 * 90}ms`); revealObserver.observe(node); });
+      nodes.forEach(node => { node.classList.add('my-reveal','my-pending'); revealObserver.observe(node); });
     }
     schedule();
   }
@@ -59,6 +59,10 @@ export function initMayuraMotion(root, inv) {
     event.preventDefault(); inv.classList.add('is-opened');
     const next = inv.querySelector('.sec--cover')?.nextElementSibling;
     const behavior = preference.matches ? 'instant' : 'smooth';
+    if (next && !preference.matches) {
+      next.classList.remove('my-inline-arrival');
+      requestAnimationFrame(() => next.classList.add('my-inline-arrival'));
+    }
     if (next && scroller) scroller.scrollTo({ top: scroller.scrollTop + next.getBoundingClientRect().top - scroller.getBoundingClientRect().top, behavior });
     else next?.scrollIntoView({ behavior, block: 'start' });
   };
