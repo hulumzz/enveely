@@ -21,60 +21,79 @@ export function initMayuraMotion(root, inv) {
     airborne=[];
     if(bridge) bridge.hidden=true;
   }
-  function shiftBird(section, rect, box) {
-    if (['welcome','closing','cover'].includes(section.dataset.section)) return;
-    const img = section.querySelector('[data-my-primary]');
-    if (!img) return;
-    const height=img.offsetHeight;
-    // Along a long section the bird hugs its side, never sits above the title.
-    const y=Math.max(22,Math.min(rect.height-height-15,box.top+box.height*.66-rect.top-height*.46));
-    img.closest('.my-entry').style.setProperty('--my-bird-track',`${y.toFixed(1)}px`);
+  const holdsViewport=(section,rect,box)=>!['cover','welcome'].includes(section.dataset.section) && rect.height>box.height*1.1;
+  function perch(section,img,rect,box) {
+    const pose=measureBird(img);
+    if(holdsViewport(section,rect,box)) {
+      // The y anchor belongs to the viewport, not the scrolling section.
+      // In particular it does not clamp toward the lower border on the way out.
+      pose.y=box.top+box.height*.65-pose.h/2;
+    }
+    return pose;
   }
-  function sweep(box, invRect, layouts) {
-    if (root.closest('[aria-hidden="true"],.my-landing') || !inv.classList.contains('is-opened')) return resetFlight();
+  function layer(invRect,box,img,birds,route,mode) {
+    if(!sprite) {
+      bridge=document.createElement('div');bridge.className='my-scroll-bridge';
+      bridge.setAttribute('aria-hidden','true');
+      sprite=flightSprite(img);
+      bridge.append(sprite.span);
+      document.body.append(bridge);
+    }
+    if(airborne.length!==birds.length || airborne.some((bird,i)=>bird!==birds[i])) {
+      airborne.forEach(bird=>bird.classList.remove('my-in-flight'));
+      airborne=birds;
+      airborne.forEach(bird=>bird.classList.add('my-in-flight'));
+    }
+    const left=Math.max(invRect.left,box.left,0),top=Math.max(invRect.top,box.top,0);
+    const right=Math.min(invRect.right,box.right,innerWidth),bottom=Math.min(invRect.bottom,box.bottom,innerHeight);
+    bridge.hidden=false;
+    bridge.style.cssText=`left:${left}px;top:${top}px;width:${Math.max(0,right-left)}px;height:${Math.max(0,bottom-top)}px`;
+    bridge.dataset.route=route;
+    bridge.dataset.mode=mode;
+    return {left,top};
+  }
+  function sweep(box,invRect,layouts) {
+    if(root.closest('[aria-hidden="true"],.my-landing') || !inv.classList.contains('is-opened')) return resetFlight();
     const band=box.height*widthPerch;
     const center=box.top+box.height*.415;
-    let pair, closest=Infinity;
-    for (const section of active) {
+    let pair,closest=Infinity;
+    for(const section of active) {
       const i=scenes.indexOf(section);
       if(i<=0) continue;
       const rect=layouts.get(section);
       const distance=Math.abs(rect.top-center);
       if(distance<band/2 && distance<closest) {
-        pair=[scenes[i-1],section,rect]; closest=distance;
+        pair=[scenes[i-1],section,rect];closest=distance;
       }
     }
-    const main = [...active].find(section => {
+    const main=[...active].find(section=>{
       const bounds=layouts.get(section);
       return bounds.top<=center && bounds.bottom>center;
     });
-    for (const section of active) section.classList.toggle('my-roost-hidden',section!==main);
-    if(!pair) return resetFlight();
-    const [from,to,rect]=pair;
-    const aImg=from.querySelector('[data-my-primary]'), bImg=to.querySelector('[data-my-primary]');
-    if(!aImg?.naturalWidth || !bImg?.naturalWidth) return resetFlight();
-    const a=measureBird(aImg), b=measureBird(bImg);
-    if(!a.w || !b.w) return resetFlight();
-    const t=unit(.5+(center-rect.top)/band);
-    if(t<=.02 || t>=.98) return resetFlight();
-    if(airborne[0]!==aImg || airborne[1]!==bImg) {
-      resetFlight(); airborne=[aImg,bImg];
-      airborne.forEach(bird=>bird.classList.add('my-in-flight'));
+    for(const section of active) section.classList.toggle('my-roost-hidden',section!==main);
+    if(pair) {
+      const [from,to,rect]=pair;
+      const aImg=from.querySelector('[data-my-primary]'),bImg=to.querySelector('[data-my-primary]');
+      if(aImg?.naturalWidth && bImg?.naturalWidth) {
+        const a=perch(from,aImg,layouts.get(from)||from.getBoundingClientRect(),box);
+        const b=perch(to,bImg,rect,box);
+        const t=unit(.5+(center-rect.top)/band);
+        if(a.w && b.w && t>.008 && t<.992) {
+          const clip=layer(invRect,box,aImg,[aImg,bImg],`${from.dataset.section}–${to.dataset.section}`,'transfer');
+          const quiet=QUIET.has(from.dataset.section)||QUIET.has(to.dataset.section);
+          sprite.paint(a,b,t,{lift:quiet?24:62,power:quiet?.22:.12,drift:quiet?0:10,clip});
+          return;
+        }
+      }
     }
-    if(!sprite) {
-      bridge=document.createElement('div'); bridge.className='my-scroll-bridge';
-      bridge.setAttribute('aria-hidden','true');
-      sprite=flightSprite(aImg,inv);
-      bridge.append(sprite.span);
-      document.body.append(bridge);
+    const img=main?.querySelector('[data-my-primary]');
+    if(img?.naturalWidth && holdsViewport(main,layouts.get(main),box)) {
+      const pose=perch(main,img,layouts.get(main),box);
+      const clip=layer(invRect,box,img,[img],main.dataset.section,'idle');
+      sprite.paint(pose,pose,1,{clip,idle:true});
+      return;
     }
-    const left=Math.max(invRect.left,box.left,0), top=Math.max(box.top,0);
-    const right=Math.min(invRect.right,box.right,innerWidth), bottom=Math.min(box.bottom,innerHeight);
-    bridge.hidden=false;
-    bridge.style.cssText=`left:${left}px;top:${top}px;width:${Math.max(0,right-left)}px;height:${Math.max(0,bottom-top)}px`;
-    const quiet = QUIET.has(from.dataset.section) || QUIET.has(to.dataset.section);
-    sprite.paint(a,b,t,{lift:quiet?22:58,power:quiet?.22:.12,drift:quiet?0:12,clip:{left,top}});
-    bridge.dataset.route=`${from.dataset.section}–${to.dataset.section}`;
+    resetFlight();
   }
   function update() {
     frame=0;
@@ -89,7 +108,6 @@ export function initMayuraMotion(root, inv) {
     for (const [section, rect] of layouts) {
       const offset=(box.top+box.height/2-rect.top-rect.height/2)*.04;
       section.style.setProperty('--my-drift',`${Math.max(-20,Math.min(20,offset)).toFixed(1)}px`);
-      shiftBird(section,rect,box);
     }
     sweep(box,invRect,layouts);
   }
@@ -103,7 +121,6 @@ export function initMayuraMotion(root, inv) {
     bridge?.remove(); bridge=sprite=null;
     inv.classList.remove('my-motion');
     sections.forEach(section=>{section.classList.remove('my-in-view','my-roost-hidden'); section.style.removeProperty('--my-drift');});
-    scenes.forEach(section=>section.querySelector('.my-entry--bird')?.style.removeProperty('--my-bird-track'));
     nodes.forEach(node=>node.classList.remove('my-pending'));
   }
   function start() {

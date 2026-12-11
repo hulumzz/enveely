@@ -376,15 +376,22 @@
 .my-curtain-ink { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; fill:none; stroke:#e4c589; stroke-width:1.5; }
 .my-curtain-ink [data-cord] { stroke-width:1; }
 .my-flight-sprite { display:block; position:absolute; inset:0 auto auto 0; will-change:transform; }
-/* The texture is never swapped: canvas bends the same painted body while
-   two feather layers open at the shoulder and geometrically fold back in. */
-.my-flight-sprite > :is(.my-flight-wings,.my-flight-body) { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; }
-.my-flight-sprite > .my-flight-body { left:-20%; width:140%; }
-.my-flight-sprite > .my-flight-body--still { left:0; width:100%; object-fit:contain; }
-.my-flight-wings { overflow:visible; }
-.my-flight-wing { transform-box:view-box; transform-origin:101px 86px; }
-.my-flight-wing--near { transform:rotate(var(--my-near-angle,0deg)) scale(var(--my-fold,0),var(--my-fold-y,0)); }
-.my-flight-wing--far { transform:rotate(var(--my-far-angle,0deg)) scale(calc(var(--my-fold,0) * .74),calc(var(--my-fold-y,0) * .84)); filter:brightness(.81); }
+/* The contour changes in SVG. A narrow ink edge reveals the real
+   ornament only as the head, wing and tail line up with the corner pose. */
+.my-flight-sprite > :is(.my-flight-vector,.my-flight-art) { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; }
+.my-flight-sprite > .my-flight-vector {
+  left:-15%; width:130%; overflow:visible;
+  mask-image:linear-gradient(to bottom,transparent calc(var(--my-skin,108%) - 4%),#000 calc(var(--my-skin,108%) + 4%));
+  mask-clip:no-clip; mask-repeat:no-repeat;
+}
+.my-flight-sprite > .my-flight-art {
+  object-fit:contain;
+  mask-image:linear-gradient(to bottom,#000 calc(var(--my-skin,108%) - 4%),transparent calc(var(--my-skin,108%) + 4%));
+}
+@keyframes my-roost-hover { 0%,100% { transform:translateY(0) rotate(0); } 50% { transform:translateY(-4px) rotate(.9deg); } }
+@media(prefers-reduced-motion:no-preference) {
+  .my-flight-sprite--idle > .my-flight-art { animation:my-roost-hover 4.8s ease-in-out infinite; transform-origin:72% 42%; }
+}
 .my-in-flight { visibility:hidden !important; }
 .public-invite .inv.inv--mayura .my-landing { scroll-margin-top:0; }
 .inv.inv--mayura .sec--welcome:focus { outline:none; }
@@ -405,7 +412,7 @@
   .inv.inv--mayura.my-motion .my-landing .my-bird-idle { animation:none; }
   .inv.inv--mayura.my-motion .my-landing .my-canopy-idle { animation-play-state:paused; }
   .inv.inv--mayura.my-motion .sec:not(.sec--cover,.sec--welcome,.sec--closing) .my-entry--bird {
-    top:0; bottom:auto; translate:0 var(--my-bird-track,48px); transition:none;
+    top:48px; bottom:auto; translate:none; transition:none;
   }
 }
 .inv.inv--mayura .sec:not(.sec--cover,.sec--welcome,.sec--closing) .my-entry--bird {

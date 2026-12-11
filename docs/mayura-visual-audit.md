@@ -21,3 +21,8 @@ Pada demo, perpindahan merak diuji mengacu pada node yang sama, termasuk pengemb
 ### Pendaratan tanpa pergantian gambar
 
 Tubuh, kepala, dan tekstur ekor menggunakan ilustrasi merak yang sama sepanjang penerbangan. Tekstur itu ditekuk selama terbang dan kembali ke geometri semula saat sayap melipat ke bahu. Perlakuan yang sama dipakai saat membuka sampul dan saat merak pindah bagian mengikuti scroll.
+
+### Pose terbang v4 dan posisi idle
+
+- Fase terbang kini digambar sebagai SVG, dengan pose kepala, badan, ekor, dan sayap yang berubah secara terpisah. Menjelang hinggap, garis burung mendekati pose ornamen lalu tekstur peacock.webp terbuka dari kepala ke ekor. Jalur opening satu kurva, tanpa berhenti di puncak untuk berganti pose.
+- Pada section panjang merak menahan posisi terhadap viewport sambil melayang ringan. Isi tetap scroll seperti biasa. Merak berpindah sudut saat masuk section berikutnya; jika scroll dibalik, perjalanannya ikut dibalik.

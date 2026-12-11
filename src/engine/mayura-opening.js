@@ -1,9 +1,9 @@
 import { ease, unit, measureBird, flightSprite } from './mayura-flight.js';
 
 const stories = {
-  jade: { duration: 1980, lift: 100, direction: 'up', reach: .31, drift: .27 },
-  garnet: { duration: 2160, lift: 130, direction: 'diagonal', reach: .36, drift: .24 },
-  pearl: { duration: 1840, lift: 80, direction: 'left', reach: .29, drift: -.25 },
+  jade: { duration: 2180, bank: .35, climb: .37, direction: 'up' },
+  garnet: { duration: 2320, bank: .45, climb: .41, direction: 'diagonal' },
+  pearl: { duration: 2110, bank: -.40, climb: .31, direction: 'left' },
 };
 
 // A fabric edge that flexes toward the bird as it is pulled across the cover.
@@ -60,12 +60,16 @@ export function openMayura(gate, body, landing, finish) {
   gate.after(bridge);
   const seam = bridge.querySelector('[data-seam]');
   const cord = bridge.querySelector('[data-cord]');
-  const sprite = flightSprite(source, inv);
+  const sprite = flightSprite(source);
   bridge.append(sprite.span);
   source.classList.add('my-in-flight');
   dock.classList.add('my-in-flight');
-  const reach = Math.min(rect.width*spec.reach, 230);
-  const carry = { ...a, x:a.x+Math.sign(spec.drift)*reach, y:Math.max(rect.top+rect.height*.21,a.y-Math.min(rect.height*.29,205)), w:a.w*.79,h:a.h*.79,opacity:Math.min(1,a.opacity+.1) };
+  const reach = Math.min(rect.width * Math.abs(spec.bank), 340) * Math.sign(spec.bank);
+  const climb = Math.min(rect.height * spec.climb, 335);
+  const control = [
+    {x:a.x+a.w/2+reach*.60, y:a.y+a.h/2-climb*1.43},
+    {x:b.x+b.w/2+reach*1.30, y:b.y+b.h/2-climb*.85},
+  ];
   const text = [...landing.querySelectorAll(':scope > .welcome__text,:scope > .welcome__host')];
   const frames = [...landing.querySelectorAll('.my-canopy-idle,.my-fan svg')];
   const width = innerWidth;
@@ -75,8 +79,7 @@ export function openMayura(gate, body, landing, finish) {
 
   function tick(now) {
     const p=unit((now-since)/spec.duration);
-    const tip=p<.53 ? sprite.paint(a,carry,p/.53,{lift:spec.lift,drift:spec.drift*reach,power:.12,phase:p})
-      : sprite.paint(carry,b,(p-.53)/.47,{lift:spec.lift*.45,drift:-spec.drift*reach/2,power:.10,phase:p});
+    const tip=sprite.paint(a,b,p,{control,power:.13});
     curtain(gate, {rect,seam,cord}, spec.direction, p, tip);
     const arrival=ease((p-.38)/.44);
     frames.forEach((el,i)=>{el.style.transform=`translate3d(${(1-arrival)*(i%2 ? 20 : -20)}px,${(1-arrival)*14}px,0) scale(${.94+arrival*.06})`;});
