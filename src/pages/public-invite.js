@@ -10,6 +10,7 @@ import { renderInvitation } from '../engine/renderer.js';
 import { attachInvitationInteractions } from '../engine/interactions.js';
 import { initInvitationMusic, stopInvitationMusic } from '../engine/music.js';
 import { initInvitationMotion } from '../engine/motion.js';
+import { openPusaka } from '../engine/pusaka-stage.js';
 import { esc, invT } from '../core/format.js';
 import { stopAllVideos } from '../engine/media.js';
 
@@ -87,18 +88,22 @@ export async function renderPublicInvitation({ id }, query = new URLSearchParams
       const openBtn = rootEl.querySelector('[data-open-invite]');
       openBtn?.addEventListener('click', (event) => {
         event.preventDefault();
-        if (gate.classList.contains('is-leaving')) return;
-        gate.classList.add('is-leaving');
-        setTimeout(() => {
-          clearGateMotion?.();
-          gate.remove();
-          body.removeAttribute('aria-hidden');
-          body.inert = false;
-          if (hasDesignGate) {
+        if (gate.classList.contains('is-leaving') || gate.inert) return;
+        const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const landing=body.querySelector('.sec--cover')?.nextElementSibling;
+        const finish=()=>{
+          clearGateMotion?.();gate.remove();body.removeAttribute('aria-hidden');body.inert=false;
+          if(hasDesignGate && !body.classList.contains('pk-body-staged')) {
             body.querySelector('.inv')?.classList.add('is-opened');
-            body.querySelector('.sec--cover')?.nextElementSibling?.scrollIntoView({ behavior: 'instant', block: 'start' });
+            landing?.scrollIntoView({behavior:'instant',block:'start'});
           }
-        }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : isSerena ? 1400 : isMeadow ? 1250 : isBlocka ? 1100 : isMayura ? 1200 : isPusaka ? 1150 : isNusantara ? 900 : isLumiere ? 950 : isElysian ? 1000 : 650);
+          body.classList.remove('pk-body-staged');
+          if(isPusaka&&landing){landing.setAttribute('tabindex','-1');landing.focus({preventScroll:true});}
+        };
+        if(!(isPusaka&&!reduced&&openPusaka(gate,body,landing,finish))){
+          gate.classList.add('is-leaving');
+          setTimeout(finish,reduced?0:isSerena?1400:isMeadow?1250:isBlocka?1100:isMayura?1200:isPusaka?1150:isNusantara?900:isLumiere?950:isElysian?1000:650);
+        }
         document.dispatchEvent(new CustomEvent('env:gate-opened'));
       });
 

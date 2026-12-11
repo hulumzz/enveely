@@ -75,7 +75,7 @@ export function renderInvitation(invitation) {
       : design.templateId === 'nusantara' ? nusantaraDecoration(id)
       : design.templateId === 'lumiere' ? lumiereDecoration(id)
       : design.templateId === 'elysian' ? elysianDecoration(id)
-      : design.templateId === 'pusaka' ? pusakaDecoration(id)
+      : design.templateId === 'pusaka' ? pusakaDecoration(id, design.variantId)
       : design.templateId === 'serena' ? serenaDecoration(id)
       : design.templateId === 'meadow' ? meadowDecoration(id)
       : design.templateId === 'blocka' ? blockaDecoration(id)

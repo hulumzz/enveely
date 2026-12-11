@@ -83,7 +83,7 @@ export function wireRsvpForms(root, { demo = false } = {}) {
         await submitRsvp(form.getAttribute('invitation-id'), data);
       }
       const done = form.querySelector('.rsvp__done');
-      if (done) {
+      if (done && !demo) {
         done.classList.remove('sr-only');
         setTimeout(() => done.classList.add('sr-only'), 4000);
       }
@@ -206,12 +206,45 @@ export function wireLightbox(root) {
   const closeButton = lightbox.querySelector('button[data-lightbox-close]');
   let closeTimer = 0, returnFocus = null;
   lightbox.inert = true;
+  const isPusaka=root.matches('.inv--pusaka')||!!root.querySelector('.inv--pusaka');
+  const photos = isPusaka
+    ? [...root.querySelectorAll('[data-lightbox-src]')] : [];
+  let galleryIndex = 0, dragStart;
+  const tools = photos.length > 1 ? document.createElement('div') : null;
+  if (tools) {
+    tools.className = 'pk-gallery-tools';
+    tools.innerHTML = '<button type="button" data-my-gallery="-1" aria-label="Foto sebelumnya">‹</button><span aria-live="polite" data-my-gallery-position></span><button type="button" data-my-gallery="1" aria-label="Foto berikutnya">›</button>';
+    lightbox.querySelector('.inv-lightbox__dialog')?.append(tools);
+  }
+  const advance = direction => {
+    if (!tools || !img) return;
+    galleryIndex = (galleryIndex + direction + photos.length) % photos.length;
+    img.src = photos[galleryIndex].dataset.lightboxSrc;
+    tools.querySelector('[data-my-gallery-position]').textContent = `${galleryIndex + 1} / ${photos.length}`;
+  };
+  if (tools) {
+    img?.addEventListener('touchstart', e => {
+      const t = e.changedTouches[0]; if (t) dragStart = [t.clientX,t.clientY];
+    }, {passive:true});
+    img?.addEventListener('touchcancel', () => { dragStart = null; }, {passive:true});
+    img?.addEventListener('touchend', e => {
+      const t = e.changedTouches[0];
+      if (!t || !dragStart) return;
+      const dx = t.clientX - dragStart[0], dy = t.clientY - dragStart[1];
+      dragStart = null;
+      if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.35) advance(dx < 0 ? 1 : -1);
+    }, {passive:true});
+  }
 
   const open = (src, trigger) => {
     if (!img || !src) return;
     clearTimeout(closeTimer);
     returnFocus = trigger || document.activeElement;
     img.src = src;
+    if (tools) {
+      galleryIndex = Math.max(0, photos.indexOf(trigger));
+      tools.querySelector('[data-my-gallery-position]').textContent = `${galleryIndex + 1} / ${photos.length}`;
+    }
     lightbox.inert = false;
     lightbox.removeAttribute('aria-hidden');
     lightbox.setAttribute('aria-modal', 'true');
@@ -236,6 +269,8 @@ export function wireLightbox(root) {
       open(item.dataset.lightboxSrc, item);
       return;
     }
+    const step = e.target.closest('[data-my-gallery]');
+    if (step && tools) { advance(Number(step.dataset.myGallery)); return; }
     if (e.target.closest('[data-lightbox-close]')) {
       close();
     }
@@ -244,7 +279,17 @@ export function wireLightbox(root) {
   const keydown = (e) => {
     if (lightbox.classList.contains('is-open')) {
       if (e.key === 'Escape') close();
-      if (e.key === 'Tab') { e.preventDefault(); closeButton?.focus(); }
+      if (tools && ['ArrowLeft','ArrowRight'].includes(e.key)) {
+        e.preventDefault(); advance(e.key === 'ArrowLeft' ? -1 : 1);
+      }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const cycle = [closeButton, ...(tools?.querySelectorAll('button') || [])].filter(Boolean);
+        if (cycle.length) {
+          const i = cycle.indexOf(document.activeElement);
+          cycle[(i + (e.shiftKey ? -1 : 1) + cycle.length) % cycle.length]?.focus();
+        }
+      }
     } else if ((e.key === 'Enter' || e.key === ' ') && root.contains(e.target)) {
       const item = e.target.closest('[data-lightbox-src]');
       if (item) { e.preventDefault(); open(item.dataset.lightboxSrc, item); }

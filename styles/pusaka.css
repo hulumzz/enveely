@@ -40,9 +40,6 @@
 .pk-dust i { position:absolute; width:3px; height:3px; border-radius:50%; background:#f5d394; box-shadow:0 0 7px #f9c34c; left:8%; top:30%; opacity:.5; }
 .pk-dust i:nth-child(2) { left:auto; right:9%; top:67%; }
 .pk-dust i:nth-child(3) { left:85%; top:12%; }
-.pk-curtain { position:absolute; top:0; bottom:0; width:20px; border-inline:1px solid var(--pk-line); background:var(--inv-bg) url('/art/pusaka/batik.svg'); opacity:.9; }
-.pk-curtain--left { left:0; transform-origin:left center; }
-.pk-curtain--right { right:0; transform-origin:right center; }
 
 /* The opening stage: carved oval portrait, handwritten names and two puppets. */
 .inv--pusaka .sec--cover { min-height:var(--pk-cover-height); display:grid; align-content:center; padding:36px 38px 100px; }
@@ -159,12 +156,9 @@
 .invite-body--pusaka[aria-hidden=true] { visibility:hidden; }
 .invite-gate--pusaka .inv--pusaka .sec--cover { min-height:100svh; padding-bottom:45px; }
 .invite-gate--pusaka.is-leaving { transform:none; opacity:1; animation:pk-gate-fade 1150ms ease both; }
-.invite-gate--pusaka.is-leaving .pk-curtain--left { transform:translateX(-100%); }
-.invite-gate--pusaka.is-leaving .pk-curtain--right { transform:translateX(100%); }
 .invite-gate--pusaka.is-leaving .inv--pusaka .pk-entry--puppet { translate:-100% 30px; opacity:0; }
 .invite-gate--pusaka.is-leaving .inv--pusaka .pk-entry--partner { translate:100% 30px; opacity:0; }
 .invite-gate--pusaka.is-leaving .cover__body { opacity:0; translate:0 -24px; transition:opacity 850ms ease,translate 1100ms ease; }
-.pk-curtain { transition:transform 1050ms cubic-bezier(.4,0,.2,1); }
 
 /* Kencana: lacquer-red pendopo, wide crown portrait, ceremonial double arch. */
 .inv--pusaka.inv--v-pusaka-kencana { --pk-paper:#fff1d5; --pk-ink:#622732; }
@@ -236,7 +230,6 @@
   .inv--v-pusaka-nila .heritage__portrait { width:60%; }
 }
 @media(prefers-reduced-motion:no-preference) {
-  .inv--pusaka.pk-motion .pk-entry { translate:0 var(--pk-drift,0px); transition:translate 1200ms cubic-bezier(.22,.7,.24,1),opacity 1000ms ease; }
   .inv--pusaka.pk-motion .sec:not(.pk-in-view) .pk-entry--puppet { translate:-65px 24px; opacity:0; }
   .inv--pusaka.pk-motion .sec:nth-of-type(2n):not(.pk-in-view) .pk-entry--puppet,.inv--pusaka.pk-motion .sec:not(.pk-in-view) .pk-entry--partner { translate:65px 24px; opacity:0; }
   .inv--pusaka.pk-motion .sec:not(.pk-in-view) .pk-entry--kayon { translate:0 50px; opacity:0; }
@@ -260,3 +253,175 @@
 @keyframes pk-dust { 0% { translate:0 15px; opacity:0; } 30%,60% { opacity:.7; } 100% { translate:12px -30px; opacity:0; } }
 @keyframes pk-gate-fade { 0%,70% { opacity:1; } 100% { opacity:0; } }
 @media(prefers-reduced-motion:reduce) { .inv--pusaka .pk-pending { opacity:1; translate:none; } .invite-gate--pusaka,.invite-gate--pusaka * { transition:none!important; } }
+
+/* Pusaka's shared vocabulary: leather, lacquer, shadow, and a quiet reading plane. */
+.inv.inv--pusaka { --pk-gutter:clamp(25px,7.5cqi,105px); --pk-border:color-mix(in srgb,var(--inv-primary) 53%,transparent); }
+.inv.inv--pusaka .sec { padding-inline:var(--pk-gutter); scroll-margin-top:16px; }
+.inv.inv--pusaka .sec-head h2 { font-size:clamp(1.85rem,8cqi,3.2rem); line-height:1.12; text-wrap:balance; }
+.inv.inv--pusaka .sec-head::before { width:23px; height:36px; margin-bottom:15px; opacity:.86; }
+.inv.inv--pusaka .sec-sub { font-size:.91rem; line-height:1.55; }
+.inv.inv--pusaka .pk-frame { border-color:var(--pk-border); }
+.inv.inv--pusaka .pk-batik { mask-image:linear-gradient(90deg,#000,transparent 19%,transparent 81%,#000); opacity:.15; }
+.inv.inv--pusaka .pk-corner { width:clamp(66px,23cqi,164px); opacity:.68; }
+.inv.inv--pusaka .pk-rail { position:absolute; display:block; bottom:15px; left:50%; translate:-50% 0; width:clamp(90px,28cqi,200px); color:var(--inv-primary); opacity:.37; }
+.inv.inv--pusaka .pk-scene--quiet .pk-batik { opacity:.05; }
+.inv.inv--pusaka .pk-scene--quiet .pk-corner { opacity:.30; width:clamp(56px,18cqi,118px); }
+.inv.inv--pusaka .pk-scene--quiet .pk-lamp { opacity:.27; }
+.inv.inv--pusaka .pk-scene--folio .pk-rail { width:min(52%,290px); opacity:.48; }
+.inv.inv--pusaka .pk-scene--folio .pk-frame { border-style:solid; border-width:1px; }
+.inv.inv--pusaka .pk-kayon-dock { position:absolute; display:block; left:max(-4cqi,calc(50% - 530px)); bottom:6%; width:clamp(47px,13cqi,101px); aspect-ratio:2/3; opacity:.54; pointer-events:none; }
+.inv.inv--pusaka .pk-kayon-dock img { width:100%; height:100%; object-fit:contain; }
+.inv.inv--pusaka .sec:nth-of-type(2n+1) .pk-kayon-dock { left:auto; right:max(-4cqi,calc(50% - 530px)); }
+.inv.inv--pusaka .pk-scene--quiet .pk-kayon-dock { width:clamp(36px,9cqi,79px); opacity:.23; }
+.inv.inv--pusaka .pk-scene--welcome .pk-kayon-dock { width:clamp(81px,24cqi,179px); left:max(-3cqi,calc(50% - 510px)); right:auto; bottom:9%; opacity:.86; }
+.inv.inv--v-pusaka-kencana .pk-scene--welcome .pk-kayon-dock { left:auto; right:max(-2cqi,calc(50% - 495px)); bottom:8%; }
+.inv.inv--v-pusaka-nila .pk-scene--welcome .pk-kayon-dock { left:auto; right:max(-3cqi,calc(50% - 470px)); bottom:13%; }
+.inv.inv--pusaka .pk-scene--stage .pk-entry--puppet,.inv.inv--pusaka .pk-scene--stage .pk-entry--partner { opacity:.54; }
+.inv.inv--pusaka .pk-scene--welcome .pk-entry--puppet { opacity:.35; bottom:12px; }
+.inv.inv--pusaka .pk-scene--room .pk-entry--puppet,.inv.inv--pusaka .pk-scene--folio .pk-entry--puppet { opacity:.25; }
+.inv.inv--v-pusaka-nila .pk-scene .pk-entry--puppet { opacity:.32; filter:saturate(.55); }
+.inv.inv--v-pusaka-nila .pk-lamp { left:68%; background:radial-gradient(ellipse,#c5d8e346,transparent 68%); }
+.inv.inv--v-pusaka-nila .pk-lamp i { background:radial-gradient(ellipse,#c5d8e348,transparent 60%); }
+
+/* Three arrangements, not three colour presets. */
+.inv.inv--pusaka .sec--cover { padding-block:clamp(26px,5.5svh,66px); }
+.inv.inv--pusaka .cover__body--heritage { width:min(100%,870px); max-width:none; display:grid; justify-items:center; align-content:center; }
+.inv.inv--pusaka .cover__eyebrow { font-size:.63rem; letter-spacing:.17em; margin:0 0 12px; }
+.inv.inv--pusaka .cover__names { font-size:clamp(1.9rem,9.35cqi,4.3rem); line-height:1.09; text-wrap:balance; }
+.inv.inv--pusaka .cover__name { overflow-wrap:break-word; }
+.inv.inv--pusaka .cover__date { font-size:.79rem; letter-spacing:.025em; line-height:1.3; margin:12px 0 0; }
+.inv.inv--pusaka .cover__guest { width:min(100%,345px); margin:14px 0 0; padding:8px 12px; }
+.inv.inv--pusaka .cover__guest-greet { font-size:.65rem; }
+.inv.inv--pusaka .cover__guest-name { font-size:.92rem; line-height:1.35; }
+.inv.inv--pusaka .btn-inv--open { margin:14px 0 0; font-size:.76rem; letter-spacing:.07em; }
+.inv.inv--pusaka .heritage__portrait { margin:18px 0 24px; }
+.inv.inv--pusaka .heritage__crest { width:clamp(45px,14cqi,72px); height:auto; aspect-ratio:2/3; left:50%; translate:-50% 0; bottom:-18px; background:none; }
+.inv.inv--pusaka .heritage__crest img { width:100%; height:100%; display:block; object-fit:contain; }
+.inv.inv--v-pusaka-sogan :is(.cover__eyebrow,.cover__names) { order:-2; }
+.inv.inv--v-pusaka-sogan .heritage__portrait { width:clamp(128px,45cqi,264px); aspect-ratio:.94; }
+.inv.inv--v-pusaka-sogan .cover__date { border-block-end:1px solid var(--pk-border); padding:0 15px 7px; margin-top:0; }
+.inv.inv--v-pusaka-kencana .heritage__portrait { width:min(89%,435px); aspect-ratio:1.85; margin:4px 0 27px; border-radius:49% 49% 6px 6px / 46% 46% 6px 6px; }
+.inv.inv--v-pusaka-kencana .cover__names { width:100%; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:5px; font-size:clamp(1.9rem,8.9cqi,4.55rem); }
+.inv.inv--v-pusaka-kencana .cover__amp { align-self:center; }
+.inv.inv--v-pusaka-kencana .cover__guest { border:1px solid var(--pk-line); border-radius:3px 26px 3px 26px; }
+.inv.inv--v-pusaka-nila .cover__body--heritage { grid-template-columns:minmax(0,1fr) minmax(0,.90fr); column-gap:10px; justify-items:stretch; text-align:left; }
+.inv.inv--v-pusaka-nila .cover__eyebrow { grid-column:1/-1; grid-row:1; width:100%; padding-bottom:9px; border-bottom:1px solid var(--pk-border); }
+.inv.inv--v-pusaka-nila .cover__names { grid-column:1; grid-row:2/4; align-content:center; font-family:var(--inv-font-display); font-size:clamp(1.8rem,8cqi,4.95rem); line-height:1; padding:0; text-wrap:balance; }
+.inv.inv--v-pusaka-nila .cover__amp { padding:4px 0; font-size:.45em; }
+.inv.inv--v-pusaka-nila .heritage__portrait { grid-column:2; grid-row:2/4; width:100%; max-width:320px; aspect-ratio:.79; justify-self:end; margin:0; border-radius:65px 4px 65px 4px; }
+.inv.inv--v-pusaka-nila .heritage__crest { left:auto; right:-9px; bottom:-13px; translate:0; width:clamp(33px,10cqi,56px); }
+.inv.inv--v-pusaka-nila .cover__date { grid-column:1/-1; grid-row:4; border-block-start:1px solid var(--pk-border); padding-top:10px; margin-top:18px; }
+.inv.inv--v-pusaka-nila .cover__guest { grid-column:1/-1; grid-row:5; text-align:left; width:100%; padding-inline:0; border-block-start:0; }
+.inv.inv--v-pusaka-nila .btn-inv--open { grid-column:1/-1; grid-row:6; justify-self:start; }
+.inv.inv--v-pusaka-nila .pk-kayon-shadow { top:12%; right:1%; opacity:.085; }
+.inv.inv--v-pusaka-kencana .pk-kayon-shadow { opacity:.16; }
+.inv.inv--pusaka .sec--welcome { display:grid; align-content:center; min-height:clamp(410px,66svh,615px); padding-block:clamp(82px,12cqi,130px); scroll-margin-top:0; }
+.inv.inv--pusaka .welcome__text { font-size:clamp(1.45rem,6.85cqi,2.85rem); line-height:1.46; margin:0 auto; max-width:29ch; padding:0; background:none; text-wrap:pretty; }
+.inv.inv--pusaka .welcome__host { line-height:1.45; font-size:.85rem; margin:17px auto 0; }
+.inv.inv--v-pusaka-sogan .sec--welcome .pk-lamp { top:-35px; scale:1.9; }
+.inv.inv--v-pusaka-kencana .sec--welcome .pk-frame { border-radius:48% 48% 5px 5px / 80px 80px 5px 5px; inset:17px; }
+.inv.inv--v-pusaka-kencana .sec--welcome .welcome__text { padding:22px 15px 21px; border-block:1px solid var(--pk-border); }
+.inv.inv--v-pusaka-kencana .sec--welcome { background:radial-gradient(ellipse at 50% 4%,#a05636 0%,var(--inv-bg) 58%); }
+.inv.inv--v-pusaka-nila .sec--welcome { padding-inline:clamp(34px,11cqi,190px); text-align:left; min-height:clamp(410px,66svh,610px); }
+.inv.inv--v-pusaka-nila .welcome__text { margin:0; text-align:left; max-width:24ch; }
+.inv.inv--v-pusaka-nila .welcome__host { margin:22px 0 0; text-align:left; }
+.inv.inv--v-pusaka-nila .sec--welcome .pk-rail { width:62%; left:38%; }
+.inv.inv--v-pusaka-nila .pk-scene--welcome .pk-lamp { top:6%; left:64%; }
+.inv.inv--v-pusaka-nila .sec--welcome .pk-corner--bl { opacity:.35; }
+.inv.inv--v-pusaka-nila .person { max-width:390px; }
+.inv.inv--v-pusaka-nila .person__photo { aspect-ratio:5/4; border-radius:48px 4px 38px 4px; }
+.inv.inv--v-pusaka-nila .story__item { border-left:3px double var(--inv-accent); padding-inline:20px; }
+.inv.inv--v-pusaka-kencana .person__photo { border-radius:50%; aspect-ratio:1; }
+.inv.inv--v-pusaka-kencana .person:nth-child(3) { margin-top:0; }
+
+/* Reading and actions take priority beneath the frame. */
+.inv.inv--pusaka :is(.person__desc,.story__text p,.map__addr,.info__body p,.gift__note) { font-size:1rem; line-height:1.55; }
+.inv.inv--pusaka .person__nick { font-size:1.3rem; }
+.inv.inv--pusaka .event-card { align-self:stretch; }
+.inv.inv--pusaka .event-card__date { min-width:0; gap:5px; padding:20px 12px 15px; }
+.inv.inv--pusaka :is(.d-weekday,.d-monthyear) { font-size:.76rem; }
+.inv.inv--pusaka .d-day { font-size:clamp(2.4rem,12cqi,3.1rem); }
+.inv.inv--pusaka .event-card__info { min-width:0; padding:20px 14px 23px; gap:8px; }
+.inv.inv--pusaka .event-card__info :is(h3,p) { color:var(--pk-ink); opacity:1; }
+.inv.inv--pusaka .event-card__info h3 { font-size:clamp(1.35rem,6.3cqi,2.15rem); text-wrap:balance; }
+.inv.inv--pusaka .event-card__info :is(.event-card__time,.event-card__venue,.event-card__addr) { font-size:.91rem; line-height:1.5; }
+.inv.inv--pusaka .event-card__link { justify-content:center; min-width:105px; padding:0 10px; border-radius:5px; background:var(--pk-ink); color:var(--pk-paper); font-size:.83rem; text-decoration:none; }
+.inv.inv--pusaka .event-card__link:focus-visible,.inv.inv--pusaka .fld :is(input,textarea):focus-visible { outline-color:var(--pk-ink); }
+.inv.inv--v-pusaka-kencana .event-card__date { display:flex; justify-content:center; gap:7px; padding-inline:10px; }
+.inv.inv--v-pusaka-kencana .event-card__info { justify-items:center; }
+.inv.inv--v-pusaka-nila .event-card { grid-template-columns:clamp(60px,18cqi,96px) minmax(0,1fr); border-width:2px; }
+.inv.inv--v-pusaka-nila .event-card__date { display:flex; flex-direction:column; justify-content:center; padding:12px 5px; border:0; }
+.inv.inv--v-pusaka-nila .event-card__info { text-align:left; justify-items:start; padding-inline:11px; }
+.inv.inv--v-pusaka-nila .d-day { font-size:2.15rem; }
+.inv.inv--v-pusaka-nila .d-monthyear { text-align:center; white-space:normal; }
+.inv.inv--pusaka .countdown__label { font-size:.68rem; letter-spacing:0; }
+.inv.inv--pusaka .fld,.inv.inv--pusaka .fld--choice label { font-size:.91rem; line-height:1.45; }
+.inv.inv--pusaka .gift__number { font-size:clamp(1.3rem,7.5cqi,2rem); }
+.inv.inv--pusaka .inv-nav__item { font-size:clamp(.575rem,2.7cqi,.69rem); }
+.inv.inv--pusaka .inv-nav__item svg { width:17px; height:17px; }
+.inv.inv--pusaka .gallery__item img { object-position:50% 28%; }
+.inv.inv--v-pusaka-kencana .gallery__item { grid-column:auto; grid-row:auto; border-radius:50%; aspect-ratio:1; }
+.inv.inv--v-pusaka-kencana .gallery__item:first-child { grid-column:1/-1; aspect-ratio:16/9; border-radius:90px 90px 8px 8px; }
+.inv.inv--v-pusaka-nila .gallery__item:first-child { aspect-ratio:16/10; }
+.inv.inv--v-pusaka-nila .gallery__item:nth-child(4n+2) { border-radius:4px 38px 4px 4px; }
+.inv.inv--pusaka .pk-gallery-tools { display:grid; grid-template-columns:44px 1fr 44px; gap:8px; align-items:center; max-width:335px; margin:12px auto 0; text-align:center; color:var(--pk-paper); }
+.inv.inv--pusaka .pk-gallery-tools button { min-width:44px; min-height:44px; background:var(--pk-paper); color:var(--pk-ink); border:1px solid var(--pk-border); border-radius:8px; font-size:1.4rem; }
+.inv.inv--pusaka .inv-lightbox__img { max-height:calc(100svh - 160px); touch-action:pan-y; }
+
+.invite-body--pusaka.pk-body-staged[aria-hidden=true] { visibility:visible; max-height:none; overflow:visible; }
+.invite-body--pusaka[aria-hidden=true] :is(.inv-nav,.music-float) { visibility:hidden; }
+.invite-gate--pusaka.pk-gate-playing { animation:none; transform:none; opacity:1; overflow:hidden; pointer-events:none; }
+.invite-gate--pusaka.pk-gate-playing .cover__body { animation:none; opacity:1; transform:none; }
+.inv.inv--pusaka .pk-landing { scroll-margin-top:0; }
+.inv.inv--pusaka .pk-landing:focus,.inv.inv--pusaka .sec--welcome:focus { outline:none; }
+.invite-body--pusaka.pk-body-arriving .pk-landing > :is(.welcome__text,.welcome__host) { opacity:0; }
+.invite-body--pusaka.pk-body-arriving .pk-scene--welcome :is(.pk-frame,.pk-rail) { transform:scale(calc(.965 + .035 * var(--pk-aperture,0))); opacity:calc(.45 + .55 * var(--pk-aperture,0)); }
+.pk-opening-layer,.pk-scroll-layer { position:fixed; inset:0; overflow:hidden; pointer-events:none; }
+.pk-opening-layer { z-index:121; }
+.pk-scroll-layer { z-index:4; }
+.pk-scroll-layer[hidden] { display:none; }
+.pk-seam { position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:currentColor; }
+.pk-seam [data-pk-seam] { opacity:calc(var(--pk-seam-power,0) * .88); }
+.pk-seam [data-pk-seam-shadow] { opacity:calc(var(--pk-seam-power,0) * .12); stroke:#100a09; }
+.pk-live-kayon { position:absolute; top:0; left:0; display:block; pointer-events:none; transform-origin:50% 55%; will-change:transform; }
+.pk-live-kayon .pk-live-kayon__art { display:block; width:100%; height:100%; max-width:none; object-fit:contain; transform-origin:50% 86%; }
+.inv.inv--pusaka.pk-has-actor [data-pk-dock] img,.invite-body--pusaka.pk-body-arriving [data-pk-dock] img { visibility:hidden; }
+@keyframes pk-kayon-hover { 0%,100% {transform:none;} 35% {transform:translateY(-4px) rotate(-1.4deg);} 72% {transform:translateY(1px) rotate(.7deg);} }
+@keyframes pk-kayon-kencana { 0%,100% {transform:none;} 48% {transform:translateY(-3px) rotate(1.5deg);} }
+@keyframes pk-kayon-nila { 0%,100% {transform:none;} 55% {transform:translate(2px,-4px) rotate(.8deg);} }
+@media(prefers-reduced-motion:no-preference) {
+  .pk-live-kayon--idle .pk-live-kayon__art { animation:pk-kayon-hover 5s ease-in-out infinite; }
+  .pk-scroll-layer--kencana .pk-live-kayon--idle .pk-live-kayon__art { animation-name:pk-kayon-kencana; animation-duration:6.6s; }
+  .pk-scroll-layer--nila .pk-live-kayon--idle .pk-live-kayon__art { animation-name:pk-kayon-nila; animation-duration:7.2s; }
+  .pk-scroll-layer.is-motion-paused .pk-live-kayon__art { animation-play-state:paused; }
+  .inv.inv--pusaka .pk-reveal { transition:opacity 430ms ease var(--pk-delay,0ms),translate 660ms cubic-bezier(.18,.72,.3,1) var(--pk-delay,0ms); }
+  .inv.inv--pusaka .pk-pending { opacity:0; translate:var(--pk-reveal-x,0px) 14px; }
+  .inv.inv--pusaka .pk-pending:focus-within,.inv.inv--pusaka .pk-pending:focus { opacity:1; translate:none; transition:none; }
+  .inv.inv--v-pusaka-nila :is(.gallery__item,.story__item):nth-child(2n) { --pk-reveal-x:10px; }
+  .inv.inv--v-pusaka-kencana .pk-lamp i { animation-duration:7.5s; }
+  .inv.inv--v-pusaka-nila .pk-lamp i { animation-duration:10s; }
+}
+
+@container(min-width:720px) {
+  .inv.inv--v-pusaka-sogan .cover__body--heritage { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.85fr); column-gap:36px; text-align:left; justify-items:start; }
+  .inv.inv--v-pusaka-sogan .cover__eyebrow { grid-column:1; grid-row:1; }
+  .inv.inv--v-pusaka-sogan .cover__names { grid-column:1; grid-row:2; text-align:left; }
+  .inv.inv--v-pusaka-sogan .heritage__portrait { grid-column:2; grid-row:1/6; justify-self:end; }
+  .inv.inv--v-pusaka-sogan .cover__guest { text-align:left; padding-left:0; background:none; }
+  .inv.inv--v-pusaka-sogan .cover__date { padding-inline:0; }
+  .inv.inv--v-pusaka-nila .cover__body--heritage { column-gap:32px; }
+  .inv.inv--v-pusaka-nila .gallery__item:first-child { grid-column:1/-1; grid-row:auto; aspect-ratio:2.1; }
+  .inv.inv--v-pusaka-nila .person:nth-child(3) { margin-top:64px; }
+}
+@container(max-width:360px) {
+  .inv.inv--pusaka .sec--cover { padding-inline:26px; }
+  .inv.inv--pusaka .countdown__grid { gap:4px; }
+  .inv.inv--pusaka .countdown__cell { padding-block:18px 13px; }
+  .inv.inv--pusaka .event-card__info :is(.event-card__time,.event-card__venue,.event-card__addr) { font-size:.86rem; }
+  .inv.inv--pusaka .cover__body--heritage .cover__date { letter-spacing:0; }
+  .inv.inv--v-pusaka-kencana .cover__amp { font-size:.43em; }
+}
+.inv.inv--pusaka .event-card__date { background-image:linear-gradient(color-mix(in srgb,var(--pk-ink) 78%,transparent),color-mix(in srgb,var(--pk-ink) 78%,transparent)),url('/art/pusaka/batik.svg'); }
+.inv.inv--pusaka [data-submit-feedback] { font-size:.9rem; line-height:1.44; }
+
+.invite-body--pusaka { overflow-anchor:none; }

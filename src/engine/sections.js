@@ -89,7 +89,7 @@ export function renderCover(ctx) {
     return `<section class="sec sec--cover" data-section="cover" data-layout="heritageStage" id="cover">
       <div class="cover__body cover__body--heritage">
         <p class="cover__eyebrow">${esc(c.coverEyebrow ?? defaultEyebrow(ctx.locale))}</p>
-        <div class="heritage__portrait"><div class="heritage__photo">${c.coverImage ? `<img src="${esc(c.coverImage)}" alt="" loading="eager" fetchpriority="high"/>` : `<span class="heritage__initials">${esc(initials)}</span>`}</div><span class="heritage__crest" aria-hidden="true"></span></div>
+        <div class="heritage__portrait"><div class="heritage__photo">${c.coverImage ? `<img src="${esc(c.coverImage)}" alt="" loading="eager" fetchpriority="high"/>` : `<span class="heritage__initials">${esc(initials)}</span>`}</div><span class="heritage__crest" aria-hidden="true"><img data-pk-crest src="/art/pusaka/gunungan.webp" alt="" width="700" height="1050" loading="eager" decoding="async"/></span></div>
         <h1 class="cover__names">${names.map(name => `<span class="cover__name">${esc(name)}</span>`).join('<span class="cover__amp" aria-hidden="true">&amp;</span>')}</h1>
         <p class="cover__date">${esc(formatDateLong(c.weddingDate, ctx.locale))}</p>
         ${guestName ? `<div class="cover__guest"><p class="cover__guest-greet">${esc(guestGreeting)}</p><p class="cover__guest-name"><strong>${esc(guestName)}</strong></p></div>` : ''}
@@ -297,7 +297,7 @@ export function renderEvents(ctx) {
   <section class="sec sec--events" data-section="event" data-layout="${esc(design.layouts.events)}" id="event">
     <header class="sec-head">
       <h2>${esc(invT(ctx.locale, 'eventsTitle'))}</h2>
-      <p class="sec-sub">${esc(events.map((e) => e.title).join(' · '))}</p>
+      ${design.templateId==='pusaka' ? '' : `<p class="sec-sub">${esc(events.map((e) => e.title).join(' · '))}</p>`}
     </header>
     <div class="events__list">
       ${events.map((ev) => eventCard(ev, ctx)).join('')}

@@ -1,0 +1,40 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><title>Audit Pusaka</title><style>body{margin:18px;background:#201b19;color:#fff;font:14px system-ui}#v{display:flex;justify-content:center;gap:8px}iframe{border:0}pre{white-space:pre-wrap}</style>
+<button id="run">Uji Pusaka</button><pre id="log"></pre><div id="v"></div>
+<script type="module">
+const query=new URLSearchParams(location.search);
+const width=+query.get('w')||390;
+const cases=['sogan','kencana','nila'].map(name=>{const el=document.createElement('iframe');el.title=name;el.width=width;el.height=width<360?650:842;el.src='/invite/pusaka-'+name+'/?to=Tamu%20Undangan';v.append(el);return [name,el];});
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+async function wait(f,label){for(let i=0;i<165;i++){const r=f();if(r)return r;await nap(25);}throw Error(label||'timeout');}
+async function check([name,f]) {
+ const d=f.contentDocument,w=f.contentWindow;
+ const btn=await wait(()=>d.querySelector('[data-open-invite]'),'open CTA');
+ const openFits=btn.getBoundingClientRect().bottom<=w.innerHeight;
+ const original=d.querySelector('[data-gate] [data-pk-crest]');await original.decode();
+ btn.click();
+ const cutting=await wait(()=>{const p=d.querySelector('[data-pk-seam]');return p?.getAttribute('d')&&p.getAttribute('d');},'moving seam');
+ const layer=await wait(()=>d.querySelector('.pk-scroll-layer[data-mode=idle][data-route=welcome]'),'landing');
+ const same=layer.querySelector('img')===original;
+ const focus=d.activeElement===d.querySelector('.sec--welcome')||d.querySelector('.sec--welcome').getAttribute('tabindex')==='-1';
+ const welcome=Math.round(d.querySelector('.sec--welcome').getBoundingClientRect().top);
+ const at=(el,y)=>w.scrollTo({top:w.scrollY+el.getBoundingClientRect().top-y,behavior:'instant'});
+ const mid=()=>{const r=layer.querySelector('.pk-live-kayon').getBoundingClientRect();return Math.round((r.top+r.height/2)*100)/100;};
+ const couple=d.querySelector('.sec--couple'),quote=couple.nextElementSibling;
+ at(couple,w.innerHeight*.31);
+ await wait(()=>layer.dataset.mode==='transfer'&&layer.dataset.route.endsWith('–couple'),'flight to couple');
+ await wait(()=>layer.dataset.mode==='idle'&&layer.dataset.route==='couple','land couple');
+ const y=mid(),a=Math.round(couple.getBoundingClientRect().top);
+ at(couple,-260);await nap(90);const b=Math.round(couple.getBoundingClientRect().top);
+ if(y!==mid()||layer.dataset.route!=='couple')throw Error('idle shifted');
+ at(quote,w.innerHeight*.42+48);await nap(100);if(y!==mid()||layer.dataset.route!=='couple')throw Error('idle shifted before boundary');
+ at(quote,w.innerHeight*.42-48);
+ await wait(()=>layer.dataset.mode==='transfer','flight across boundary');
+ await wait(()=>layer.dataset.mode==='idle'&&layer.dataset.route===quote.dataset.section,'land quote');
+ if(y!==mid()||!same||!focus||!openFits||Math.abs(welcome)>1)throw Error(JSON.stringify({y,next:mid(),same,focus,openFits,welcome}));
+ const sections=[...d.querySelectorAll('.invite-body .sec')];
+ const overflowing=sections.filter(s=>s.scrollWidth>s.clientWidth+2).map(s=>s.dataset.section);
+ const end=d.querySelector('.sec--closing');at(end,100);await wait(()=>layer.dataset.mode==='idle'&&layer.dataset.route==='closing','land closing');
+ return {name,width,sections:sections.length,openFits,cut:cutting.slice(0,20),same,focus,welcome,scrollDelta:a-b,anchor:y,after:mid(),overflowing};
+}
+run.onclick=async()=>{run.disabled=true;log.textContent='Menguji…';const r=[];for(const c of cases)r.push(await check(c).catch(e=>({name:c[0],error:e.message})));log.textContent=JSON.stringify(r,null,1);document.body.dataset.result=r.every(x=>!x.error&&!x.overflowing.length)?'passed':'failed';};
+</script>
