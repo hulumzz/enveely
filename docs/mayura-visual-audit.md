@@ -17,3 +17,7 @@ Pada demo, perpindahan merak diuji mengacu pada node yang sama, termasuk pengemb
 - Sampul dibuka lewat tepi tirai yang melengkung mengikuti arah tarikan merak. Jade membuka ke atas, Garnet menyerong, dan Pearl membuka menyamping. Sambutan muncul sambil bingkai terisi.
 - Ilustrasi yang sudah ada dipakai di titik awal dan pendaratan. Siluet SVG bersayap dan ekor terpisah mengisi fase terbang. Gerak merak berikutnya dikendalikan posisi scroll, jadi pengguna bisa berbalik arah tanpa memicu animasi baru.
 - Isi muncul sekali saat mendekati layar, dengan jeda pendek per kelompok. Form RSVP dan ucapan tetap langsung tersedia. Reduced motion menampilkan isi tanpa flyover atau reveal.
+
+### Pendaratan tanpa pergantian gambar
+
+Tubuh, kepala, dan tekstur ekor menggunakan ilustrasi merak yang sama sepanjang penerbangan. Tekstur itu ditekuk selama terbang dan kembali ke geometri semula saat sayap melipat ke bahu. Perlakuan yang sama dipakai saat membuka sampul dan saat merak pindah bagian mengikuti scroll.

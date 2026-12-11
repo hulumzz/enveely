@@ -75,15 +75,8 @@ export function openMayura(gate, body, landing, finish) {
 
   function tick(now) {
     const p=unit((now-since)/spec.duration);
-    const tip=p<.53 ? sprite.paint(a,carry,p/.53,{lift:spec.lift,drift:spec.drift*reach,power:.12,clock:p})
-      : sprite.paint(carry,b,(p-.53)/.47,{lift:spec.lift*.45,drift:-spec.drift*reach/2,power:.10,clock:p});
-    // Keep the vector in flight through the apex (no illustration swap halfway).
-    const air=ease((p-.07)/.19)*ease((.96-p)/.20);
-    sprite.span.firstElementChild.style.opacity=1-air;
-    sprite.span.lastElementChild.style.opacity=air;
-    const beat=Math.sin(p*8*Math.PI);
-    sprite.span.style.setProperty('--my-wing',`${(-10+beat*40)*air}deg`);
-    sprite.span.style.setProperty('--my-tail',`${beat*8*air}deg`);
+    const tip=p<.53 ? sprite.paint(a,carry,p/.53,{lift:spec.lift,drift:spec.drift*reach,power:.12,phase:p})
+      : sprite.paint(carry,b,(p-.53)/.47,{lift:spec.lift*.45,drift:-spec.drift*reach/2,power:.10,phase:p});
     curtain(gate, {rect,seam,cord}, spec.direction, p, tip);
     const arrival=ease((p-.38)/.44);
     frames.forEach((el,i)=>{el.style.transform=`translate3d(${(1-arrival)*(i%2 ? 20 : -20)}px,${(1-arrival)*14}px,0) scale(${.94+arrival*.06})`;});
