@@ -376,21 +376,19 @@
 .my-curtain-ink { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; fill:none; stroke:#e4c589; stroke-width:1.5; }
 .my-curtain-ink [data-cord] { stroke-width:1; }
 .my-flight-sprite { display:block; position:absolute; inset:0 auto auto 0; will-change:transform; }
-/* The contour changes in SVG. A narrow ink edge reveals the real
-   ornament only as the head, wing and tail line up with the corner pose. */
-.my-flight-sprite > :is(.my-flight-vector,.my-flight-art) { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; }
-.my-flight-sprite > .my-flight-vector {
-  left:-15%; width:130%; overflow:visible;
-  mask-image:linear-gradient(to bottom,transparent calc(var(--my-skin,108%) - 4%),#000 calc(var(--my-skin,108%) + 4%));
-  mask-clip:no-clip; mask-repeat:no-repeat;
+/* The same outline carries the vector ink and the painted texture; their
+   exchange happens only in the matching pose. No wipe across unrelated shapes. */
+.my-flight-livery,.my-flight-livery > :is(.my-flight-vector,.my-flight-art) { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; }
+.my-flight-livery > .my-flight-vector { left:-24%; width:148%; overflow:visible; opacity:clamp(0,calc((1 - var(--my-texture,1)) * 4),1); }
+.my-flight-livery > .my-flight-art { object-fit:contain; opacity:var(--my-texture,1); }
+@keyframes my-roost-hover {
+  0%,100% { transform:translate3d(0,0,0) rotate(0); }
+  30% { transform:translate3d(2px,-3.5px,0) rotate(1.1deg); }
+  64% { transform:translate3d(-1px,1.7px,0) rotate(-.7deg); }
 }
-.my-flight-sprite > .my-flight-art {
-  object-fit:contain;
-  mask-image:linear-gradient(to bottom,#000 calc(var(--my-skin,108%) - 4%),transparent calc(var(--my-skin,108%) + 4%));
-}
-@keyframes my-roost-hover { 0%,100% { transform:translateY(0) rotate(0); } 50% { transform:translateY(-4px) rotate(.9deg); } }
 @media(prefers-reduced-motion:no-preference) {
-  .my-flight-sprite--idle > .my-flight-art { animation:my-roost-hover 4.8s ease-in-out infinite; transform-origin:72% 42%; }
+  .my-flight-sprite--idle > .my-flight-livery { animation:my-roost-hover 3.9s ease-in-out infinite; transform-origin:72% 42%; }
+  .inv.inv--mayura.my-motion.my-has-actor [data-my-primary] { visibility:hidden; }
 }
 .my-in-flight { visibility:hidden !important; }
 .public-invite .inv.inv--mayura .my-landing { scroll-margin-top:0; }
@@ -400,7 +398,6 @@
 @keyframes my-porcelain { from { rotate:0deg; translate:0 0; } to { rotate:.7deg; translate:0 -4px; } }
 @media(prefers-reduced-motion:no-preference) {
   .inv.inv--mayura .my-reveal { transition:opacity 460ms ease var(--my-delay,0ms),translate 740ms cubic-bezier(.18,.7,.3,1) var(--my-delay,0ms); }
-  .inv.inv--mayura.my-motion .my-roost-hidden:not(.sec--cover) [data-my-primary] { visibility:hidden; }
   .inv.inv--mayura .my-pending { opacity:0; translate:var(--my-reveal-x,0px) 18px; }
   .inv.inv--mayura .my-pending:focus-within,.inv.inv--mayura .my-pending:focus { opacity:1; translate:none; transition:none; }
   .inv.inv--mayura :is(.story__item,.gallery__item):nth-child(2n) { --my-reveal-x:11px; }

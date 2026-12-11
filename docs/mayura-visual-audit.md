@@ -26,3 +26,16 @@ Tubuh, kepala, dan tekstur ekor menggunakan ilustrasi merak yang sama sepanjang 
 
 - Fase terbang kini digambar sebagai SVG, dengan pose kepala, badan, ekor, dan sayap yang berubah secara terpisah. Menjelang hinggap, garis burung mendekati pose ornamen lalu tekstur peacock.webp terbuka dari kepala ke ekor. Jalur opening satu kurva, tanpa berhenti di puncak untuk berganti pose.
 - Pada section panjang merak menahan posisi terhadap viewport sambil melayang ringan. Isi tetap scroll seperti biasa. Merak berpindah sudut saat masuk section berikutnya; jika scroll dibalik, perjalanannya ikut dibalik.
+
+## Audit ulang kontinuitas (v5)
+
+| Temuan pada revisi sebelumnya | Perbaikan |
+| --- | --- |
+| Wipe antara dua kontur berbeda membuat kepala tertimpa dan helaian ekor tampak putus meski posisi sprite mulus. | Kontur dan bidang warna SVG diturunkan dari art yang sama. Sayap terpisah dan kepala/ekor ditekuk selama terbang. Tekstur baru terlihat setelah geometri kembali sejajar; ornamen akhir memakai art asli. |
+| Idle v4 stabil hanya selama section dianggap panjang. Peralihan masih membaca koordinat vertikal dua section yang sedang bergulir; pada batasnya burung ikut turun. | Satu merak berada di lapisan viewport dari sambutan sampai akhir. Scroll memilih sudut berikutnya dengan zona penahan 26 px; animasi pindah berjalan dengan waktunya sendiri. Berhenti scroll tidak menghentikan kepak; scroll balik mengantarkan merak kembali setelah melewati batas. |
+
+### Hasil uji Chromium
+
+- Jade 320×742, Garnet dan Pearl 390×742; tiga opening menampilkan SVG saja selama fase terbang, tekstur masuk saat deformasi kembali nol, dan ornamen asli terlihat penuh saat hinggap. Lima pose dibandingkan secara visual.
+- Bagian Mempelai digulir dari top sekitar +259,4 ke −449,6 px. Titik tengah merak tetap 494,1 px (Jade), 470 px (Garnet), 446 px (Pearl). Ketiga tinggi tetap sama saat mendekati batas, setelah pindah ke Kutipan, dan saat kembali. Gerak idle terukur 3,3–3,4 px selama interval pengamatan; tidak terkait delta scroll.
+- Perpindahan Mempelai → Kutipan dan balik selesai meski scroll berhenti di tengah kepak. Fixture lokal: `tests/manual/mayura-regression-qa.html` (jalankan dari root demo yang menyediakan /invite/mayura-*; jangan ikutkan dalam paket publik). Ukuran tampilan diuji lewat viewport Chromium, bukan perangkat fisik.

@@ -1,0 +1,62 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><title>Mayura motion regression</title>
+<style>body{font:14px system-ui;background:#212925;color:#fff}#views{display:flex;align-items:flex-start;justify-content:center;gap:8px}iframe{display:block;border:0}pre{white-space:pre-wrap}.tools{margin:12px}</style>
+<div class="tools"><button id="run">Uji seluruh varian</button><pre id="log" aria-live="polite"></pre></div><div id="views"></div>
+<script type="module">
+const cases=['jade','garnet','pearl'].map((v,i)=>{const f=document.createElement('iframe');f.title=v; f.width=[320,390,390][i];f.height=742;f.src='/invite/mayura-'+v+'/?to=Tamu';views.append(f);return [v,f];});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const poll=async(fn,ms=4000)=>{const end=Date.now()+ms;while(Date.now()<end){const answer=fn();if(answer)return answer;await sleep(25);}throw Error('timeout');};
+const numbers=a=>Math.round(a*10)/10;
+async function verify([name,f]) {
+  const w=f.contentWindow,d=f.contentDocument;
+  const btn=await poll(()=>d.querySelector('[data-open-invite]'));
+  const asset=d.querySelector('[data-gate] [data-my-primary]');await asset.decode();
+  btn.click();
+  const open=await poll(()=>d.querySelector('.my-opening-bridge'));
+  const phases=[];
+  let take=0;
+  for(const s of [.4,.7]) {
+    const start=performance.now();
+    while(open.isConnected && performance.now()-start<2700) {
+      const svg=open.querySelector('.my-flight-sprite');
+      const glide=parseFloat(svg?.style.getPropertyValue('--my-glide'));
+      const texture=parseFloat(svg?.style.getPropertyValue('--my-texture'));
+      if(s===.4 ? glide>.87&&texture===0 : s===.7 ? glide<.005&&texture>.22&&texture<.94 : texture>.98) {
+        phases.push({glide,texture});break;
+      }
+      await sleep(14);
+    }
+  }
+  const actor=await poll(()=>d.querySelector('.my-scroll-bridge[data-mode=idle][data-route=welcome]'));
+  const sprite=actor.querySelector('.my-flight-sprite');
+  if(!d.querySelector('.sec--welcome [data-my-primary]')||w.getComputedStyle(sprite.querySelector('.my-flight-art')).opacity!=='1')throw Error('no placed original');
+  phases.push({glide:+sprite.style.getPropertyValue('--my-glide'),texture:+sprite.style.getPropertyValue('--my-texture')});
+  const couple=d.querySelector('.sec--couple');
+  const next=couple.nextElementSibling;
+  const position=(el,target)=>{w.scrollTo({top:w.scrollY+el.getBoundingClientRect().top-target,behavior:'instant'});};
+  const y=()=>{const r=sprite.getBoundingClientRect();return numbers(r.top+r.height/2);};
+  // Slow entry, several stops inside a long section, then cross the boundary.
+  position(couple,w.innerHeight*.35);
+  await poll(()=>actor.dataset.mode==='transfer'&&actor.dataset.route.endsWith('–couple'));
+  await poll(()=>actor.dataset.mode==='idle'&&actor.dataset.route==='couple');
+  const spot=[y()];
+  const contents=[numbers(couple.getBoundingClientRect().top)];
+  for(const top of [40,-200,-450]) {position(couple,top); await sleep(80);if(actor.dataset.mode!=='idle'||actor.dataset.route!=='couple')throw Error('left perch within section');spot.push(y());contents.push(numbers(couple.getBoundingClientRect().top));}
+  position(next,w.innerHeight*.42+40); await sleep(100);
+  if(actor.dataset.mode!=='idle'||actor.dataset.route!=='couple')throw Error('early flight');
+  const endY=y();
+  position(next,w.innerHeight*.42-40);
+  await poll(()=>actor.dataset.mode==='transfer'&&actor.dataset.route.startsWith('couple–'));
+  const transfer=actor.dataset.route;
+  // Stop scrolling mid-flight: the bird should still finish, without falling downstream.
+  await poll(()=>actor.dataset.mode==='idle'&&actor.dataset.route!== 'couple');
+  const target=y();
+  position(next,w.innerHeight*.42+50);
+  await poll(()=>actor.dataset.mode==='transfer'&&actor.dataset.route.endsWith('–couple'));
+  await poll(()=>actor.dataset.mode==='idle'&&actor.dataset.route==='couple');
+  const animated=[];for(let i=0;i<5;i++){await sleep(165);animated.push(sprite.firstElementChild.getBoundingClientRect().top);}
+  const hoverRange=numbers(Math.max(...animated)-Math.min(...animated));
+  if(hoverRange<1||spot.some(v=>v!==spot[0])||endY!==spot[0]||target!==spot[0]||y()!==spot[0]||phases.length!==3)throw Error(JSON.stringify({spot, endY,target,returnY:y(),phases}));
+  return {variant:name,viewport:[w.innerWidth,w.innerHeight],phases,anchor:spot,contents,nearBoundary:endY,afterLanding:target,returnY:y(),transfer,hoverRange,hover:w.getComputedStyle(sprite.firstElementChild).animationName};
+}
+run.onclick=async()=>{run.disabled=true;log.textContent='Menguji…';const out=await Promise.all(cases.map(c=>verify(c).catch(e=>({variant:c[0],error:e.message})))); log.textContent=JSON.stringify(out,null,1);document.body.dataset.result=out.every(x=>!x.error)?'passed':'failed';};
+</script>

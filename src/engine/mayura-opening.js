@@ -98,7 +98,10 @@ export function openMayura(gate, body, landing, finish) {
     bridge.remove();
     landing.classList.remove('my-landing');
     body.classList.remove('is-mayura-arriving');
-    if (commit) finish();
+    if (commit) {
+      finish();
+      body.dispatchEvent(new CustomEvent('env:mayura-landed',{detail:{section:landing,pose:b}}));
+    }
   }
   function resize() { if(Math.abs(innerWidth-width)>24) settle(true); }
   function reduce() { if(preference.matches) settle(true); }

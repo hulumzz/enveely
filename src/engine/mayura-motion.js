@@ -1,10 +1,10 @@
-import { unit, measureBird, flightSprite } from './mayura-flight.js';
+import { unit, flightSprite } from './mayura-flight.js';
 
 const REVEALS = '.sec-head,.welcome__text,.welcome__host,.person,.quote__mark,.quote__text,.quote__source,.story__item,.gallery__item,.event-card,.countdown__title,.countdown__grid,.map__venue,.map__addr,.map__frame,.info__card,.gift__card,.closing__fig,.closing__thanks,.closing__names';
 const QUIET = new Set(['event','countdown','map','info','rsvp','gift','wishes']);
 
-// Text enters once; the peacock is scrubbed with the scroll position and can
-// reverse mid-flight. No per-section timeout, scroll hijacking, or duplicate bird.
+// One viewport actor outlives the scrolling sections. A boundary chooses the
+// next perch, but scroll position never drives its altitude or flight clock.
 export function initMayuraMotion(root, inv) {
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   const scroller = root.closest('.device-frame__inner');
@@ -13,25 +13,33 @@ export function initMayuraMotion(root, inv) {
   const scenes = sections.filter(s => s.dataset.section !== 'cover' && s.querySelector('[data-my-primary]'));
   const nodes = [...inv.querySelectorAll(REVEALS)];
   const active = new Set(), seen = new WeakSet();
-  let sceneObserver, revealObserver, frame = 0, bridge, sprite, airborne = [];
-  const widthPerch = inv.classList.contains('inv--v-mayura-garnet') ? .48 : inv.classList.contains('inv--v-mayura-pearl') ? .39 : .46;
+  let sceneObserver,revealObserver,frame=0,bridge,sprite,current,moving,pending,restY;
+  let viewportWidth,viewportHeight,bridgeBounds;
+  const MID=.42, HYSTERESIS=26;
 
   function resetFlight() {
-    airborne.forEach(b=>b.classList.remove('my-in-flight'));
-    airborne=[];
+    inv.classList.remove('my-has-actor');
     if(bridge) bridge.hidden=true;
+    current=moving=pending=null;
   }
-  const holdsViewport=(section,rect,box)=>!['cover','welcome'].includes(section.dataset.section) && rect.height>box.height*1.1;
-  function perch(section,img,rect,box) {
-    const pose=measureBird(img);
-    if(holdsViewport(section,rect,box)) {
-      // The y anchor belongs to the viewport, not the scrolling section.
-      // In particular it does not clamp toward the lower border on the way out.
-      pose.y=box.top+box.height*.65-pose.h/2;
+  function syncViewport(box) {
+    if(!viewportWidth || Math.abs(box.width-viewportWidth)>24 || (scroller && Math.abs(box.height-viewportHeight)>45)) {
+      if(viewportHeight && restY!=null) restY*=box.height/viewportHeight;
+      viewportWidth=box.width;viewportHeight=box.height;
     }
-    return pose;
   }
-  function layer(invRect,box,img,birds,route,mode) {
+  function perch(section,box) {
+    const img=section.querySelector('[data-my-primary]');
+    if(!img?.naturalWidth) return null;
+    const holder=img.closest('.my-entry');
+    const rect=holder.getBoundingClientRect();
+    const h=img.offsetHeight || rect.width*1.5;
+    // Layout supplies the side and size, never the y coordinate. Keep the
+    // same side per scene even if its content changes height during loading.
+    return {x:rect.left,y:box.top+(restY??viewportHeight*.65)-h/2,w:rect.width,h,flip:false,
+      opacity:Number(getComputedStyle(holder).opacity)};
+  }
+  function layer(invRect,box,img) {
     if(!sprite) {
       bridge=document.createElement('div');bridge.className='my-scroll-bridge';
       bridge.setAttribute('aria-hidden','true');
@@ -39,77 +47,99 @@ export function initMayuraMotion(root, inv) {
       bridge.append(sprite.span);
       document.body.append(bridge);
     }
-    if(airborne.length!==birds.length || airborne.some((bird,i)=>bird!==birds[i])) {
-      airborne.forEach(bird=>bird.classList.remove('my-in-flight'));
-      airborne=birds;
-      airborne.forEach(bird=>bird.classList.add('my-in-flight'));
-    }
-    const left=Math.max(invRect.left,box.left,0),top=Math.max(invRect.top,box.top,0);
-    const right=Math.min(invRect.right,box.right,innerWidth),bottom=Math.min(invRect.bottom,box.bottom,innerHeight);
+    inv.classList.add('my-has-actor');
+    const left=Math.max(invRect.left,box.left,0),top=Math.max(box.top,0);
+    const right=Math.min(invRect.right,box.right,innerWidth),bottom=Math.min(box.bottom,innerHeight);
+    const style=`left:${left}px;top:${top}px;width:${Math.max(0,right-left)}px;height:${Math.max(0,bottom-top)}px`;
+    if(bridgeBounds!==style) { bridge.style.cssText=style;bridgeBounds=style; }
     bridge.hidden=false;
-    bridge.style.cssText=`left:${left}px;top:${top}px;width:${Math.max(0,right-left)}px;height:${Math.max(0,bottom-top)}px`;
-    bridge.dataset.route=route;
-    bridge.dataset.mode=mode;
     return {left,top};
   }
-  function sweep(box,invRect,layouts) {
-    if(root.closest('[aria-hidden="true"],.my-landing') || !inv.classList.contains('is-opened')) return resetFlight();
-    const band=box.height*widthPerch;
-    const center=box.top+box.height*.415;
-    let pair,closest=Infinity;
-    for(const section of active) {
-      const i=scenes.indexOf(section);
-      if(i<=0) continue;
-      const rect=layouts.get(section);
-      const distance=Math.abs(rect.top-center);
-      if(distance<band/2 && distance<closest) {
-        pair=[scenes[i-1],section,rect];closest=distance;
-      }
-    }
-    const main=[...active].find(section=>{
-      const bounds=layouts.get(section);
-      return bounds.top<=center && bounds.bottom>center;
-    });
-    for(const section of active) section.classList.toggle('my-roost-hidden',section!==main);
-    if(pair) {
-      const [from,to,rect]=pair;
-      const aImg=from.querySelector('[data-my-primary]'),bImg=to.querySelector('[data-my-primary]');
-      if(aImg?.naturalWidth && bImg?.naturalWidth) {
-        const a=perch(from,aImg,layouts.get(from)||from.getBoundingClientRect(),box);
-        const b=perch(to,bImg,rect,box);
-        const t=unit(.5+(center-rect.top)/band);
-        if(a.w && b.w && t>.008 && t<.992) {
-          const clip=layer(invRect,box,aImg,[aImg,bImg],`${from.dataset.section}–${to.dataset.section}`,'transfer');
-          const quiet=QUIET.has(from.dataset.section)||QUIET.has(to.dataset.section);
-          sprite.paint(a,b,t,{lift:quiet?24:62,power:quiet?.22:.12,drift:quiet?0:10,clip});
-          return;
-        }
-      }
-    }
-    const img=main?.querySelector('[data-my-primary]');
-    if(img?.naturalWidth && holdsViewport(main,layouts.get(main),box)) {
-      const pose=perch(main,img,layouts.get(main),box);
-      const clip=layer(invRect,box,img,[img],main.dataset.section,'idle');
-      sprite.paint(pose,pose,1,{clip,idle:true});
-      return;
-    }
-    resetFlight();
-  }
-  function update() {
-    frame=0;
-    if (!inv.isConnected) return cleanup();
+  function readBox() {
     const rect=scroller?.getBoundingClientRect();
-    const box=rect || {top:0,left:0,right:innerWidth,bottom:innerHeight,height:innerHeight};
-    const invRect=inv.getBoundingClientRect();
+    return rect || {top:0,left:0,right:innerWidth,bottom:innerHeight,width:innerWidth,height:innerHeight};
+  }
+  function select(box,reference) {
+    // Pick from the actual current layout, not asynchronously delivered
+    // intersection events. Hysteresis keeps a shaky finger from retriggering.
+    const line=box.top+box.height*MID;
+    let chosen=sections[0];
+    for(const section of sections) {
+      if(section.getBoundingClientRect().top>line) break;
+      chosen=section;
+    }
+    if(reference && chosen!==reference) {
+      const a=sections.indexOf(reference), b=sections.indexOf(chosen);
+      if(b===a+1 && chosen.getBoundingClientRect().top>line-HYSTERESIS) return reference;
+      if(b===a-1 && reference.getBoundingClientRect().top<line+HYSTERESIS) return reference;
+    }
+    return chosen;
+  }
+  function sweep(now,box,invRect) {
+    if(root.closest('[aria-hidden="true"],.my-landing') || !inv.classList.contains('is-opened')) return resetFlight();
+    syncViewport(box);
+    const target=select(box,pending||moving?.to||current);
+    if(!target || !scenes.includes(target)) return resetFlight();
+    if(!current) current=target;
+    const anchor=current.querySelector('[data-my-primary]');
+    if(!anchor?.naturalWidth) return;
+    const clip=layer(invRect,box,anchor);
+    if(!moving && target!==current) {
+      const from=perch(current,box);
+      if(from) {
+        // Stop the hover at its actual rendered position, not at its nominal
+        // center, so takeoff does not jump even when the wing is mid-breath.
+        const y=Number(sprite.span.firstElementChild?.getBoundingClientRect().top);
+        if(Number.isFinite(y)&&Math.abs(y-from.y)<10) from.y=y;
+        moving={from:current,to:target,deltaY:from.y-perch(current,box).y,start:now};
+      }
+    }
+    pending=target;
+    if(moving) {
+      const {from,to,start,deltaY}=moving;
+      const a=perch(from,box),b=perch(to,box);
+      if(a&&b) {
+        const quiet=QUIET.has(from.dataset.section)||QUIET.has(to.dataset.section);
+        const phase=unit((now-start)/(quiet?680:890));
+        a.y+=deltaY;
+        const route=`${from.dataset.section}–${to.dataset.section}`;
+        bridge.dataset.route=route;
+        bridge.dataset.mode='transfer';
+        const inward=from===scenes[0]&&a.x<box.left+box.width*.5 ? 45 : a.x<box.left+box.width*.5 ? 31 : -31;
+        sprite.paint(a,b,phase,{lift:quiet?24:57,power:quiet?.10:.09,drift:inward,clip});
+        if(phase<1) {schedule();return;}
+      }
+      current=to; moving=null;
+      if(pending!==current) schedule();
+    }
+    const pose=perch(current,box);
+    if(!pose) return resetFlight();
+    bridge.dataset.route=current.dataset.section;
+    bridge.dataset.mode='idle';
+    sprite.paint(pose,pose,1,{clip,idle:true});
+  }
+  const landed=event=>{
+    if(event.target!==root||preference.matches) return;
+    const {section,pose}=event.detail;
+    const box=readBox();
+    syncViewport(box);
+    restY=pose.y+pose.h/2-box.top;
+    current=section;
+    sweep(performance.now(),box,inv.getBoundingClientRect());
+  };
+  function update(now) {
+    frame=0;
+    if(!inv.isConnected)return cleanup();
+    const box=readBox(),invRect=inv.getBoundingClientRect();
     const distance=Math.max(1,inv.scrollHeight-box.height);
     inv.style.setProperty('--my-progress',unit((box.top-invRect.top)/distance).toFixed(4));
-    if(preference.matches || document.hidden) return;
-    const layouts=new Map([...active].map(section=>[section,section.getBoundingClientRect()]));
-    for (const [section, rect] of layouts) {
+    if(preference.matches||document.hidden)return;
+    for(const section of active) {
+      const rect=section.getBoundingClientRect();
       const offset=(box.top+box.height/2-rect.top-rect.height/2)*.04;
       section.style.setProperty('--my-drift',`${Math.max(-20,Math.min(20,offset)).toFixed(1)}px`);
     }
-    sweep(box,invRect,layouts);
+    sweep(now,box,invRect);
   }
   const schedule=()=>{if(!frame && !document.hidden) frame=requestAnimationFrame(update);};
   const reveal=node=>{
@@ -118,9 +148,9 @@ export function initMayuraMotion(root, inv) {
   function stop() {
     sceneObserver?.disconnect(); revealObserver?.disconnect();
     cancelAnimationFrame(frame); frame=0; active.clear(); resetFlight();
-    bridge?.remove(); bridge=sprite=null;
+    bridge?.remove(); bridge=sprite=bridgeBounds=null;
     inv.classList.remove('my-motion');
-    sections.forEach(section=>{section.classList.remove('my-in-view','my-roost-hidden'); section.style.removeProperty('--my-drift');});
+    sections.forEach(section=>{section.classList.remove('my-in-view'); section.style.removeProperty('--my-drift');});
     nodes.forEach(node=>node.classList.remove('my-pending'));
   }
   function start() {
@@ -179,12 +209,12 @@ export function initMayuraMotion(root, inv) {
   };
   const cleanup=()=>{
     stop(); state.disconnect();
-    root.removeEventListener('click',open);root.removeEventListener('focusin',focus);
+    root.removeEventListener('env:mayura-landed',landed);root.removeEventListener('click',open);root.removeEventListener('focusin',focus);
     scrollTarget.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);
     document.removeEventListener('visibilitychange',visibility);preference.removeEventListener('change',changed);
     document.removeEventListener('env:navigate',cleanup);
   };
-  root.addEventListener('click',open);
+  root.addEventListener('env:mayura-landed',landed);root.addEventListener('click',open);
   root.addEventListener('focusin',focus);
   scrollTarget.addEventListener('scroll',schedule,{passive:true});
   window.addEventListener('resize',schedule);
