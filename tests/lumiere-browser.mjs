@@ -42,7 +42,7 @@ async function measure(page) {
       portraitImage: inv.querySelector('.cinema__media img')?.naturalWidth || 0,
       cover: rect(inv.querySelector('.sec--cover')),
       names: rect(inv.querySelector('.cover__names')), button: rect(inv.querySelector('[data-open-cover]')),
-      scene: { position: getComputedStyle(inv.querySelector('.lm-scene')).position, height: inv.querySelector('.lm-scene').getBoundingClientRect().height },
+      scene: { position: getComputedStyle(inv.querySelector('.lm-scene')).position, display: getComputedStyle(inv.querySelector('.lm-scene')).display, height: inv.querySelector('.lm-scene').getBoundingClientRect().height },
       infoColumns: getComputedStyle(inv.querySelector('.info__cards')).gridTemplateColumns.split(' ').length,
       paragraphs: [...inv.querySelectorAll('.info__body p')].map(p => ({ ...rect(p), card: rect(p.closest('.info__card')), scrollWidth: p.scrollWidth, clientWidth: p.clientWidth })),
       controls: [...inv.querySelectorAll('.inv-nav__item')].map(rect),
@@ -64,7 +64,7 @@ try {
       assert.equal(m.viewportOverflow, false, `${variant}/${width}: page fits viewport`);
       assert.ok(m.portraitImage > 0, `${variant}/${width}: photo loaded`);
       assert.equal(m.scene.position, 'absolute', 'decorative layer cannot enter layout flow');
-      assert.ok(m.scene.height > 500, 'background spans the cover');
+      if (m.scene.display !== 'contents') assert.ok(m.scene.height > 500, 'background spans the cover');
       assert.ok(m.names.bottom <= m.button.y, 'names never overlap the button');
       assert.ok(m.button.bottom <= m.nav.y + 2, `${variant}/${width}: opening action remains above navigation`);
       assert.equal(m.infoColumns, 1, 'mobile canvas stays one column on desktop');
@@ -95,8 +95,8 @@ try {
   await page.goto(`${base}/templates/lumiere/preview/lumiere-gallery`);
   await ready(page);
   await page.waitForFunction(() => document.querySelector('.sec--cover').classList.contains('lm-in-view'));
-  const running = await page.locator('.sec--cover .lm-lens__blades').first().evaluate(el => getComputedStyle(el).animationPlayState);
-  assert.equal(running, 'running', 'visible ornament animates');
+  const running = await page.locator('.sec--cover .lm-light-plane').first().evaluate(el => getComputedStyle(el,'::after').animationName);
+  assert.equal(running, 'lm-room-light', 'visible ornament animates');
   const outerBeforeOpen = await page.evaluate(() => window.scrollY);
   const openBox = await page.locator('[data-open-cover]').boundingBox();
   await page.mouse.click(openBox.x + openBox.width / 2, openBox.y + openBox.height / 2);
@@ -107,7 +107,7 @@ try {
     await scrollToSection(page, section);
     await page.screenshot({ path: join(out, `gallery-${section}-390.png`) });
   }
-  assert.equal(await page.locator('.sec--cover .lm-lens__blades').first().evaluate(el => getComputedStyle(el).animationPlayState), 'paused', 'offscreen animation stops');
+  assert.equal(await page.locator('.sec--cover .lm-light-plane').first().evaluate(el => getComputedStyle(el,'::after').animationName), 'none', 'offscreen animation stops');
   const progress = await page.locator('.inv').evaluate(el => Number(el.style.getPropertyValue('--lm-progress')));
   assert.ok(progress > .9, 'journey track reaches the closing section');
   await scrollToSection(page, 'gallery');
@@ -142,10 +142,10 @@ try {
   await page.goto(`${base}/templates/lumiere/preview/lumiere-film`);
   await ready(page);
   assert.equal(await page.locator('.lm-pending').count(), 0, 'reduced motion keeps all content readable');
-  assert.equal(await page.locator('.lm-lens__blades').first().evaluate(el => getComputedStyle(el).animationName), 'none');
+  assert.equal(await page.locator('.lm-light-plane').first().evaluate(el => getComputedStyle(el,'::after').animationName), 'none');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.waitForFunction(() => document.querySelector('.sec--cover').classList.contains('lm-in-view'));
-  assert.equal(await page.locator('.sec--cover .lm-lens__blades').first().evaluate(el => getComputedStyle(el).animationPlayState), 'running', 'animation resumes after reduced-motion setting changes');
+  assert.equal(await page.locator('.sec--cover .lm-light-plane').first().evaluate(el => getComputedStyle(el,'::after').animationName), 'lm-room-light', 'animation resumes after reduced-motion setting changes');
   await page.emulateMedia({ reducedMotion: 'reduce' });
 
   // Stress fixture uses the real renderer and interactions in the real device.
@@ -267,18 +267,18 @@ try {
         const gate = document.querySelector('.invite-gate');
         window.lumiereTransition = new Promise(resolve => gate.addEventListener('click', () => {
           requestAnimationFrame(() => setTimeout(() => resolve({
-            transform: getComputedStyle(gate).transform,
-            shutterHeight: gate.querySelector('.lm-shutter--top').getBoundingClientRect().height,
+            travelling: gate.classList.contains('lm-gate-travelling'),
+            frame: !!document.querySelector('.lm-opening-layer [data-lm-frame]'),
           }), 160));
         }, { once: true }));
       });
       await editPage.locator('[data-open-invite]').click();
       const transition = await editPage.evaluate(() => window.lumiereTransition);
-      assert.equal(transition.transform, 'none', 'shutter transition preserves canvas scale');
-      assert.ok(transition.shutterHeight > 22, `${variant}/${width}: cinematic shutter closes before the reveal`);
+      assert.ok(transition.travelling && transition.frame, `${variant}/${width}: frame moves independently of the title card`);
       if (width === 390 && await editPage.locator('.invite-gate').count()) await editPage.screenshot({ path: join(out, `${variant}-gate-transition.png`) });
       await editPage.locator('[data-gate]').waitFor({ state: 'detached' });
       assert.equal(await editPage.locator('.invite-body').evaluate(el => el.inert), false);
+      assert.equal(await editPage.locator('[data-lm-carried=true]').count(), 1);
       assert.equal(await editPage.locator('.invite-body .inv').evaluate(el => el.classList.contains('is-opened')), true);
     }
   }

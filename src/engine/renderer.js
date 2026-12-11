@@ -73,7 +73,7 @@ export function renderInvitation(invitation) {
     const html = SECTION_RENDERERS[id](ctx);
     const decoration = design.templateId === 'amora' ? amoraDecoration(id)
       : design.templateId === 'nusantara' ? nusantaraDecoration(id)
-      : design.templateId === 'lumiere' ? lumiereDecoration(id)
+      : design.templateId === 'lumiere' ? lumiereDecoration(id, content.coverImage)
       : design.templateId === 'elysian' ? elysianDecoration(id)
       : design.templateId === 'pusaka' ? pusakaDecoration(id)
       : design.templateId === 'serena' ? serenaDecoration(id)

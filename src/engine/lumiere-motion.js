@@ -6,11 +6,12 @@ export function initLumiereMotion(root, inv) {
   const scenes = [...inv.querySelectorAll('.sec')];
   const nodes = [...inv.querySelectorAll('.sec-head,.welcome__text,.person,.quote__text,.event-card,.countdown__grid,.story__item,.gallery__item,.map__frame,.info__card,.rsvp__form,.gift__card,.wishes__form,.closing__names')];
   const active = new Set();
+  const scrollTop = () => scroller?.getBoundingClientRect().top || 0;
   let sceneObserver, revealObserver, frame = 0;
   const schedule = () => { if (!frame && !document.hidden) frame = requestAnimationFrame(update); };
   function update() {
     frame = 0;
-    const top = scroller?.getBoundingClientRect().top || 0;
+    const top = scrollTop();
     const height = scroller?.clientHeight || innerHeight;
     const progress = Math.max(0, Math.min(1, (top - inv.getBoundingClientRect().top) / Math.max(1, inv.scrollHeight - height)));
     inv.style.setProperty('--lm-progress', progress.toFixed(4));
@@ -41,14 +42,14 @@ export function initLumiereMotion(root, inv) {
       schedule();
     }, { root: scroller, threshold: 0 });
     scenes.forEach(section => sceneObserver.observe(section));
-    if (reveal) {
+    if (reveal && !inv.closest('[data-gate], .inv-frame__content')) {
       revealObserver = new IntersectionObserver(entries => entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
+        if (!entry.isIntersecting && entry.boundingClientRect.bottom >= scrollTop()) return;
         entry.target.classList.remove('lm-pending'); revealObserver.unobserve(entry.target);
-      }), { root: scroller, threshold: .06 });
+      }), { root: scroller, threshold: 0, rootMargin: '0px 0px 38px 0px' });
       nodes.forEach((node, i) => {
         node.classList.add('lm-reveal', 'lm-pending');
-        node.style.setProperty('--lm-delay', `${i % 3 * 85}ms`);
+        node.style.setProperty('--lm-delay', `${i % 3 * 42}ms`);
         revealObserver.observe(node);
       });
     }
@@ -59,6 +60,7 @@ export function initLumiereMotion(root, inv) {
     if (document.hidden) { cancelAnimationFrame(frame); frame = 0; } else schedule();
   };
   const changed = () => { stop(); start(); schedule(); };
+  const exposeFocus = event => event.target.closest('.lm-pending')?.classList.remove('lm-pending');
   const open = event => {
     if (!event.target.closest('[data-open-cover]')) return;
     event.preventDefault(); inv.classList.add('is-opened');
@@ -69,10 +71,12 @@ export function initLumiereMotion(root, inv) {
   };
   start(true); visibility();
   root.addEventListener('click', open);
+  root.addEventListener('focusin', exposeFocus);
   scrollTarget.addEventListener('scroll', schedule, { passive: true });
   document.addEventListener('visibilitychange', visibility);
   preference.addEventListener('change', changed);
   const cleanup = () => {
+    root.removeEventListener('focusin', exposeFocus);
     stop(); root.removeEventListener('click', open); scrollTarget.removeEventListener('scroll', schedule);
     document.removeEventListener('visibilitychange', visibility); preference.removeEventListener('change', changed);
     document.removeEventListener('env:navigate', cleanup);

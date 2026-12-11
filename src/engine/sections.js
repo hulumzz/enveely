@@ -126,7 +126,7 @@ export function renderCover(ctx) {
         <h1 class="cover__names">${names.map(name => `<span class="cover__name">${esc(name)}</span>`).join('<span class="cover__amp" aria-hidden="true">&amp;</span>')}</h1>
         <p class="cover__date">${esc(formatDateLong(c.weddingDate, ctx.locale))}</p>
         ${guestName ? `<div class="cover__guest"><p class="cover__guest-greet">${esc(guestGreeting)}</p><p class="cover__guest-name"><strong>${esc(guestName)}</strong></p></div>` : ''}
-        <a class="btn-inv btn-inv--open" href="#welcome" data-scroll data-open-cover><svg class="btn-inv__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="m7 4 8 6-8 6Z"/></svg><span>${esc(invT(ctx.locale, 'open'))}</span></a>
+        <a class="btn-inv btn-inv--open" href="#welcome" data-scroll data-open-cover><svg class="btn-inv__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 5h16v11H2Zm0 0 8 6 8-6"/></svg><span>${esc(invT(ctx.locale, 'open'))}</span></a>
       </div>
     </section>`;
   }
@@ -297,7 +297,7 @@ export function renderEvents(ctx) {
   <section class="sec sec--events" data-section="event" data-layout="${esc(design.layouts.events)}" id="event">
     <header class="sec-head">
       <h2>${esc(invT(ctx.locale, 'eventsTitle'))}</h2>
-      <p class="sec-sub">${esc(events.map((e) => e.title).join(' · '))}</p>
+      ${design.templateId === 'lumiere' ? '' : `<p class="sec-sub">${esc(events.map((e) => e.title).join(' · '))}</p>`}
     </header>
     <div class="events__list">
       ${events.map((ev) => eventCard(ev, ctx)).join('')}
@@ -395,7 +395,7 @@ export function renderGallery(ctx) {
   if (!photos.length) return '';
   return `
   <section class="sec sec--gallery" data-section="gallery" data-layout="${esc(design.layouts.gallery)}" id="gallery">
-    <header class="sec-head"><h2>${esc(invT(ctx.locale, 'galleryTitle'))}</h2></header>
+    <header class="sec-head"><h2>${esc(invT(ctx.locale, 'galleryTitle'))}</h2>${design.variantId === 'lumiere-film' && photos.length > 1 ? `<p class="sec-sub">${ctx.locale === 'en' ? 'Swipe to see more photos' : 'Geser untuk melihat foto lainnya'}</p>` : ''}</header>
     <div class="gallery__grid gallery__grid--${Math.min(photos.length, 9)}">
       ${photos.map((url, i) => `<figure class="gallery__item" style="--i:${i}" data-lightbox-src="${esc(url)}" role="button" tabindex="0" aria-label="Lihat foto penuh"><img src="${esc(url)}" alt="" loading="lazy"/></figure>`).join('')}
     </div>

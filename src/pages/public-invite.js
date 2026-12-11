@@ -1,3 +1,4 @@
+import { carryLumiereFrame } from '../engine/lumiere-opening.js';
 import {loadDesignAssets} from '../services/design-assets.js';
 // Enveely — Public invitation page (Phase 5).
 // Route /invite/:id — renders a PUBLISHED invitation with an opening gate
@@ -87,18 +88,29 @@ export async function renderPublicInvitation({ id }, query = new URLSearchParams
       const openBtn = rootEl.querySelector('[data-open-invite]');
       openBtn?.addEventListener('click', (event) => {
         event.preventDefault();
-        if (gate.classList.contains('is-leaving')) return;
-        gate.classList.add('is-leaving');
-        setTimeout(() => {
+        if (gate.classList.contains('is-leaving') || gate.inert) return;
+        const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const landing = body.querySelector('.sec--cover')?.nextElementSibling;
+        const finish = () => {
           clearGateMotion?.();
           gate.remove();
           body.removeAttribute('aria-hidden');
           body.inert = false;
-          if (hasDesignGate) {
+          if (!hasDesignGate) return;
+          if (!body.classList.contains('lm-body-staged')) {
             body.querySelector('.inv')?.classList.add('is-opened');
-            body.querySelector('.sec--cover')?.nextElementSibling?.scrollIntoView({ behavior: 'instant', block: 'start' });
+            landing?.scrollIntoView({ behavior: 'instant', block: 'start' });
           }
-        }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : isSerena ? 1400 : isMeadow ? 1250 : isBlocka ? 1100 : isMayura ? 1200 : isPusaka ? 1150 : isNusantara ? 900 : isLumiere ? 950 : isElysian ? 1000 : 650);
+          body.classList.remove('lm-body-staged');
+          if (isLumiere && landing) {
+            landing.setAttribute('tabindex', '-1');
+            landing.focus({ preventScroll: true });
+          }
+        };
+        if (!isLumiere || reduceMotion || !carryLumiereFrame(gate,body,landing,finish)) {
+          gate.classList.add('is-leaving');
+          setTimeout(finish, reduceMotion ? 0 : isSerena ? 1400 : isMeadow ? 1250 : isBlocka ? 1100 : isMayura ? 1200 : isPusaka ? 1150 : isNusantara ? 900 : isLumiere ? 480 : isElysian ? 1000 : 650);
+        }
         document.dispatchEvent(new CustomEvent('env:gate-opened'));
       });
 
