@@ -119,11 +119,14 @@ export function renderCover(ctx) {
   if (layout === 'cinematicTitle') {
     const names = [c.groom?.name, c.bride?.name].filter(Boolean);
     const initials = names.map(name => [...name.trim()][0] || '').join(' & ');
+    const album = design.variantId === 'lumiere-clean';
     return `<section class="sec sec--cover" data-section="cover" data-layout="cinematicTitle" id="cover">
       <div class="cinema__media ${c.coverImage ? '' : 'cinema__media--initials'}">${c.coverImage ? `<img src="${esc(c.coverImage)}" alt="" loading="eager" fetchpriority="high"/>` : `<span class="cinema__initials">${esc(initials)}</span>`}</div>
       <div class="cover__body cover__body--cinema">
+        ${album ? '<div class="lm-title-block">' : ''}
         <p class="cover__eyebrow">${esc(c.coverEyebrow ?? defaultEyebrow(ctx.locale))}</p>
         <h1 class="cover__names">${names.map(name => `<span class="cover__name">${esc(name)}</span>`).join('<span class="cover__amp" aria-hidden="true">&amp;</span>')}</h1>
+        ${album ? '</div>' : ''}
         <p class="cover__date">${esc(formatDateLong(c.weddingDate, ctx.locale))}</p>
         ${guestName ? `<div class="cover__guest"><p class="cover__guest-greet">${esc(guestGreeting)}</p><p class="cover__guest-name"><strong>${esc(guestName)}</strong></p></div>` : ''}
         <a class="btn-inv btn-inv--open" href="#welcome" data-scroll data-open-cover><svg class="btn-inv__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 5h16v11H2Zm0 0 8 6 8-6"/></svg><span>${esc(invT(ctx.locale, 'open'))}</span></a>
